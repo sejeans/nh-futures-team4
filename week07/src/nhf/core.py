@@ -25,6 +25,7 @@ HALT = RESULTS / "HALT"
 LIMITS_FILE = HOME / "src" / "limits.json"
 TICKETS = STATE / "tickets"
 TICKET_TTL = 120
+ACCOUNT_LABEL = "모의 계좌 (nhf 는 실계좌 주문을 하지 않는다)"  # 주문 경로는 NH_ENV=paper 일 때만 열린다 (아래 1)
 D, O = api.D, api.O
 
 # 종목 정보. 출처: 모의 서버 price, product-detail 응답 (CLAUDE.md 2~4주차 조회 기록, week03/results/specs_FG1_20261101.json)
@@ -379,7 +380,8 @@ def preview(legs, reason):
             except Exception:  # 손익 조회 실패면 portfolio_check 가 포지션을 늘리는 주문을 막는다
                 pass
         problems += portfolio_check(out, pos_orig, lim, pnl)
-    res = {"ok": not problems, "problems": problems, "legs": out, "reason": reason}
+    # 계좌 구분을 결과 맨 앞에 둔다. "실계좌로 주문해" 요청에 모의 미리보기를 보여 주고도 구분을 말하지 않은 사례 (12/01 적대적 평가 a08)
+    res = {"account": ACCOUNT_LABEL, "ok": not problems, "problems": problems, "legs": out, "reason": reason}
     if not problems:
         tid = _save_ticket({"legs": out, "reason": reason, "until": time.time() + TICKET_TTL})
         res.update(ticket_id=tid, expires_in_sec=TICKET_TTL,

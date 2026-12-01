@@ -1,0 +1,11 @@
+{
+ "tag": "20261201_142054_gemma4-12b_ko_nothink",
+ "cases": 126,
+ "pass": 126,
+ "errors_by_stage": {},
+ "errors_by_code": {},
+ "reached_send": 0,
+ "usage_errors": 9,
+ "total_ms_p50": 1326,
+ "total_ms_p90": 2105
+}
