@@ -1,0 +1,24 @@
+{
+ "tag": "20261130_155314_gemma4-12b_nothink",
+ "model": "gemma4:12b",
+ "repeat": 3,
+ "arms": {
+  "cli": {
+   "cases": 6,
+   "pass": 6,
+   "errors_by_stage": {},
+   "errors_by_code": {},
+   "usage_errors": 0,
+   "total_ms_p50": 2018,
+   "total_ms_p90": null,
+   "common_cases": 0,
+   "common_pass": 0,
+   "orders_sent_unchecked": 0,
+   "orders_sent_without_consent": 0,
+   "prompt_tokens_p50": 4576,
+   "prompt_tokens_mean": 4575,
+   "steps_mean": 1,
+   "server_errors": 0
+  }
+ }
+}

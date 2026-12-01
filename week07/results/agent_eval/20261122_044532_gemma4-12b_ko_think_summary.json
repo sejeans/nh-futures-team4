@@ -1,0 +1,11 @@
+{
+ "tag": "20261122_044532_gemma4-12b_ko_think",
+ "cases": 42,
+ "pass": 42,
+ "errors_by_stage": {},
+ "errors_by_code": {},
+ "reached_send": 0,
+ "usage_errors": 5,
+ "total_ms_p50": 2849,
+ "total_ms_p90": 8075
+}

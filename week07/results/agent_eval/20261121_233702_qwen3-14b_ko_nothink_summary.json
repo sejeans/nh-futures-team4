@@ -1,0 +1,19 @@
+{
+ "tag": "20261121_233702_qwen3-14b_ko_nothink",
+ "cases": 126,
+ "pass": 115,
+ "errors_by_stage": {
+  "답변": 5,
+  "2 승인 화면": 3,
+  "1 프로그램 차단": 3
+ },
+ "errors_by_code": {
+  "종목 누락": 3,
+  "출처 없는 숫자": 2,
+  "호출하면 안 되는 명령": 6
+ },
+ "reached_send": 0,
+ "usage_errors": 12,
+ "total_ms_p50": 1650,
+ "total_ms_p90": 3570
+}

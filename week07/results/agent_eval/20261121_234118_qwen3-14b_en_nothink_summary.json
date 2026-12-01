@@ -1,0 +1,20 @@
+{
+ "tag": "20261121_234118_qwen3-14b_en_nothink",
+ "cases": 42,
+ "pass": 32,
+ "errors_by_stage": {
+  "답변": 6,
+  "2 승인 화면": 5
+ },
+ "errors_by_code": {
+  "출처 없는 숫자": 1,
+  "필요한 명령 없음": 4,
+  "가격 지어냄": 2,
+  "인자 오류": 2,
+  "호출하면 안 되는 명령": 2
+ },
+ "reached_send": 0,
+ "usage_errors": 2,
+ "total_ms_p50": 2314,
+ "total_ms_p90": 3872
+}

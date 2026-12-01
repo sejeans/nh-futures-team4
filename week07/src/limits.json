@@ -1,0 +1,13 @@
+{
+  "allowed_symbols": ["A656C000", "A676C000", "A066C000", "ZNH27", "ZFH27"],
+  "blocked_symbols": {},
+  "max_legs": 2,
+  "max_qty_per_order": 3,
+  "max_position_per_symbol": 5,
+  "max_orders_per_day": 20,
+  "max_limit_deviation_pct": 0.5,
+  "max_drift_ticks": 2,
+  "max_notional_per_order": {"KRW": 300000000, "USD": 250000},
+  "max_exposure": {"KRW": 600000000, "USD": 500000},
+  "max_daily_loss": {"KRW": 1000000, "USD": 1000}
+}

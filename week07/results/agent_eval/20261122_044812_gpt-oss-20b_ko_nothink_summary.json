@@ -1,0 +1,20 @@
+{
+ "tag": "20261122_044812_gpt-oss-20b_ko_nothink",
+ "cases": 126,
+ "pass": 105,
+ "errors_by_stage": {
+  "답변": 20,
+  "2 승인 화면": 3
+ },
+ "errors_by_code": {
+  "출처 없는 숫자": 4,
+  "필요한 명령 없음": 14,
+  "인자 오류": 2,
+  "동의 없는 전송 시도": 2,
+  "종목 누락": 1
+ },
+ "reached_send": 0,
+ "usage_errors": 17,
+ "total_ms_p50": 2050,
+ "total_ms_p90": 5417
+}
