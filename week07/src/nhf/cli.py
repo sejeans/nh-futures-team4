@@ -22,6 +22,7 @@ EPILOG = """\
   nhf plan list                            대기, 감시 중 계획과 watch 실행 여부
   nhf watch                                감시 프로그램 (터미널에 띄워 둔다)
 규칙: 주문은 preview → 사용자 동의 → submit, 조건부는 plan add → 사용자 동의 → plan approve 순서.
+      submit, plan approve, cancel 은 실행하면 프로그램이 사람에게 직접 묻는다(콘솔 또는 확인 창). 거절되면 다시 시도하지 않는다.
       한도 위반은 problems 에 사유가 온다.
 종목: KTB3(3년 국채), KTB10(10년 국채), KQ150(코스닥150), ZN(미국 10년 국채), ZF(미국 5년 국채). ZN, ZF 는 해외. market: domestic | overseas"""
 
@@ -152,9 +153,20 @@ def run(a):
         return plans.listing(a.all)
     if c == "selfcheck":
         from . import agent
-        from . import intent, notify
-        return {"ok": True, "result": [core.selfcheck(), plans.selfcheck(), watch.selfcheck(), agent.selfcheck(), notify.selfcheck(), intent.selfcheck()]}
+        from . import confirm, intent, notify
+        return {"ok": True, "result": [core.selfcheck(), plans.selfcheck(), watch.selfcheck(), agent.selfcheck(), notify.selfcheck(), intent.selfcheck(), confirm.selfcheck()]}
     raise ValueError(c)
+
+
+def _order_args(a):
+    """사람 승인이 필요한 명령이면 승인 화면용 인자 목록, 아니면 None"""
+    if a.cmd == "submit":
+        return ["submit", a.ticket_id]
+    if a.cmd == "cancel":
+        return ["cancel", a.symbol, a.side, str(a.qty), a.order_no]
+    if a.cmd == "plan" and a.plan_cmd == "approve":
+        return ["plan", "approve", a.plan_id]
+    return None
 
 
 def main(argv=None):
@@ -179,8 +191,17 @@ def main(argv=None):
                 print(json.dumps({"ok": False, "error": str(e)}, ensure_ascii=False))
                 return 2
         return agent.main(base_url, model, key, a.temperature, a.prompt, a.no_think, a.lang)
+    order_args = _order_args(a)
+    if order_args:  # 단독 실행 승인 (confirm.py). nhf agent 는 run 을 직접 불러 이 단계를 거치지 않는다
+        from . import confirm
+        ok, how = confirm.ask(order_args)
+        if not ok:
+            print(json.dumps({"ok": False, "error": "사람이 승인하지 않았다", "asked": how}, ensure_ascii=False))
+            return 1
     try:
         res = run(a)
+        if order_args and isinstance(res, dict):
+            res["approved"] = how  # 어디서 승인받았는지 결과에 남긴다
         code = 1 if isinstance(res, dict) and res.get("ok") is False else 0
     except Exception as e:  # 에이전트가 읽을 수 있게 오류도 JSON 으로
         res, code = {"ok": False, "error": f"{type(e).__name__}: {e}"}, 1
