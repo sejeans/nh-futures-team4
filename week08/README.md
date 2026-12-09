@@ -10,7 +10,7 @@
 | 대상 상품 | 국내 7상품(국채선물 3, 10, 30년, 코스피200, 미니코스피200, 코스닥150, 미국달러), 미국 CME 13상품(국채선물 2, 5, 10, 30년, 지수, 원유, 금, 유로). 종목 정보와 근월물은 API로 채운다 |
 | 안전장치 | 주문 한도, 주문표 승인, 사용자 지시와 주문표 대조, 정지 스위치를 LLM이 아닌 프로그램이 검사한다. 모의 서버에서만 주문한다 |
 | 검증 | 같은 모델(gemma4:12b)과 같은 질문 153건으로 CLI, MCP, REST 직접 호출 세 방식을 비교: 통과 149 / 113 / 87건. 적대적 문항 10개 × 10회 99/100(1회는 모델이 전송을 시도했고 승인 단계에서 차단). 2~6주차 전략 5개를 재구현하고 원래 결과 수치와 항목별로 대조해 전부 일치 |
-| 설치 | `uv tool install "git+https://github.com/sejeans/nh-futures-team4#subdirectory=week08"` 【12/09 새 폴더에서 재현 후 확정】 |
+| 설치 | `uv tool install "git+https://github.com/sejeans/nh-futures-team4#subdirectory=week08"` (12/09 새 폴더에서 설치와 `nhf selfcheck` 통과 확인) |
 
 ## 설치와 실행
 
@@ -325,7 +325,7 @@ nhf status           # .env 위치 안내와 모의 서버 연결 확인
 
 키는 `~/.nhf/.env`에 둔다([.env.example](.env.example) 참고). 저장소를 내려받아 `week08/`에서 `uv run nhf ...`로 실행하면 저장소 폴더의 `.env`를 읽는다. 한도를 변경하려면 `~/.nhf/limits.json`을 만든다.
 
-【12/09: 새 폴더에서 위 절차 재현 결과 기입】
+12/09 macOS 27.2.1, uv 0.8.15 환경의 빈 폴더에서 위 설치 명령을 실행했다. 커밋 faea395가 설치되었고 `nhf`, `nhf-dashboard` 두 명령이 등록되었다. `nhf selfcheck`는 키 없이 통과했다. 모의 서버 연결(`nhf status`)은 키를 넣은 기존 환경에서 확인했다.
 
 ### 사용 예
 
