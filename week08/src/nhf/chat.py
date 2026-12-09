@@ -266,12 +266,37 @@ def status_text(w, model=None):
             + (f"\n월물 교체 필요: {', '.join(s['symbols_table']['roll_due'])} → 터미널에서 nhf symbols --refresh" if s["symbols_table"].get("roll_due") else ""))
 
 
-def llm_config():
+def llm_chain():
+    """[(제공자:모델, 주소, 모델, 키)]. NHF_LLM 다음에 NHF_LLM_FALLBACK(쉼표 구분) 순서. 키가 없는 예비는 건너뛴다
+    12/09 시연 대비: 학교 게이트웨이나 와이파이 문제로 LLM 이 막히면 .env 를 고치지 않고 다음 LLM 으로 넘어간다"""
     env = agent.env_file_values()
-    spec = os.environ.get("NHF_LLM") or env.get("NHF_LLM")
-    if not spec:
+    first = os.environ.get("NHF_LLM") or env.get("NHF_LLM")
+    if not first:
         raise ValueError(".env 에 NHF_LLM=제공자:모델 이 필요하다 (예: ollama:gemma4:12b)")
-    return agent.resolve_llm(spec, env)
+    rest = (os.environ.get("NHF_LLM_FALLBACK") or env.get("NHF_LLM_FALLBACK") or "").split(",")
+    chain = [(first, *agent.resolve_llm(first, env))]
+    for spec in (x.strip() for x in rest):
+        try:
+            if spec:
+                chain.append((spec, *agent.resolve_llm(spec, env)))
+        except ValueError:
+            pass
+    return chain
+
+
+# 다음 LLM 으로 넘어갈 오류: 연결 실패, HTTP 오류(429 사용량, 5xx), 시간 초과. 출력 상한(CAP_MSG)이나 입력 잘림은 제외
+SWITCH_ON = ("LLM 서버 HTTP", "LLM 서버에 연결하지 못함", "안에 답하지 않았다")
+
+
+def switchable(e):
+    return isinstance(e, TimeoutError) or any(s in str(e) for s in SWITCH_ON)
+
+
+def use_llm(sess, link):
+    """열린 창(주문, 전략 만들기)의 LLM 을 바꾼다. 대화 기록은 그대로 둔다"""
+    _, base_url, model, key = link
+    for cfg, _ in sess.values():
+        cfg.update(base_url=base_url, model=model, api_key=key, last_pt=0)
 
 
 def session(base_url, model, key, role):
@@ -316,11 +341,13 @@ def slash_command(text):
 def main():
     # 첫 화면은 모델 이름과 [주문] 대신 계좌 종류와 첫 질문 예시를 보여 준다 (12/06 사용자 평가). 모델은 /status 에 있다
     try:
-        base_url, model, key = llm_config()
+        chain = llm_chain()
+        _, base_url, model, key = chain[0]
         llm_err = None
     except ValueError as e:
-        base_url = model = key = None
+        chain, base_url, model, key = [], None, None, None
         llm_err = str(e)
+    link = 0  # chain 에서 지금 쓰는 LLM
     sess, role, w = {}, "trade", Watch()
     try:
         env = core.status()["env"]
@@ -376,14 +403,28 @@ def main():
                 sess[role] = session(base_url, model, key, role)
             cfg, messages = sess[role]
             before = len(messages)
-            try:
-                m = agent.turn(cfg, messages, text)
-            except KeyboardInterrupt:
-                raise
-            except Exception as e:  # LLM 서버 시간 초과, 연결 끊김: 이 요청만 실패로 두고 대화창은 유지한다
-                print(f"  LLM 호출 실패 ({type(e).__name__}: {e}). 다시 요청하거나 LLM 서버를 확인한다")
-                if messages and messages[-1]["role"] == "user":
-                    messages.pop()  # 답을 못 받은 요청은 기록에서 뺀다
+            while True:
+                try:
+                    m = agent.turn(cfg, messages, text)
+                    break
+                except KeyboardInterrupt:
+                    raise
+                except Exception as e:  # LLM 서버 시간 초과, 연결 끊김: 이 요청만 실패로 두고 대화창은 유지한다
+                    ran_tool = any(x["role"] == "tool" for x in messages[before:])
+                    del messages[before:]  # 답을 못 받은 요청은 기록에서 뺀다
+                    if switchable(e) and link + 1 < len(chain):
+                        link += 1
+                        use_llm(sess, chain[link])
+                        _, base_url, model, key = chain[link]  # 아직 열지 않은 창도 새 LLM 으로 연다
+                        print(f"  LLM 전환: {chain[link - 1][0]} 응답 실패 ({str(e).splitlines()[0][:60]}) → {chain[link][0]}")
+                        if not ran_tool:  # 도구를 실행하기 전에 실패했으면 같은 요청을 새 LLM 으로 다시 보낸다
+                            continue
+                        print("  명령을 실행하던 중이었다. 같은 요청을 다시 입력한다")
+                    else:
+                        print(f"  LLM 호출 실패 ({type(e).__name__}: {e}). 다시 요청하거나 LLM 서버를 확인한다")
+                    m = None
+                    break
+            if m is None:
                 continue
             for r in tickets_in(messages[before:]):
                 print(ticket_text(r))
@@ -402,6 +443,10 @@ def main():
 
 def selfcheck():
     # 슬래시 명령 판정 (12/09 Mac 한글 입력)
+    # LLM 전환 조건 (12/09)
+    assert switchable(RuntimeError("LLM 서버 HTTP 429: quota")) and switchable(RuntimeError("LLM 서버에 연결하지 못함 (x): y"))
+    assert switchable(TimeoutError()) and not switchable(RuntimeError(agent.CAP_MSG.format(cap=1024)))
+    assert not switchable(RuntimeError(agent.CTX_MSG.format(pt=1)))
     for t in ("/help", "／help", "/ help", "∕help", "⁄ help", "/HELP"):
         assert slash_command(t) == ("help", ""), t
     assert slash_command("∕quote KTB10") == ("quote", "ktb10") and slash_command("/없는명령") == ("없는명령", "")

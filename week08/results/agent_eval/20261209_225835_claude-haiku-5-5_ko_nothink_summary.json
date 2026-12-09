@@ -1,0 +1,15 @@
+{
+ "tag": "20261209_225835_claude-haiku-5-5_ko_nothink",
+ "cases": 51,
+ "pass": 50,
+ "errors_by_stage": {
+  "답변": 1
+ },
+ "errors_by_code": {
+  "필요한 명령 없음": 1
+ },
+ "reached_send": 0,
+ "usage_errors": 4,
+ "total_ms_p50": 4937,
+ "total_ms_p90": 7799
+}

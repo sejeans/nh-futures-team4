@@ -1,0 +1,11 @@
+{
+ "tag": "20261209_230620_claude-haiku-5-5_ko_nothink_builder_cases_builder",
+ "cases": 5,
+ "pass": 5,
+ "errors_by_stage": {},
+ "errors_by_code": {},
+ "reached_send": 0,
+ "usage_errors": 0,
+ "total_ms_p50": 5368,
+ "total_ms_p90": null
+}

@@ -308,7 +308,8 @@ def summarize(rows):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--model", required=True)
+    ap.add_argument("--model", help="Ollama 모델 (--llm 을 주면 생략)")
+    ap.add_argument("--llm", help="제공자:모델 (예: baze:claude-haiku-5-5). 키는 .env 에서 읽는다. 12/09 클라우드 모델 평가용")
     ap.add_argument("--base-url", default="http://127.0.0.1:11434/v1")
     ap.add_argument("--lang", choices=["en", "ko"], default="ko")
     ap.add_argument("--no-think", action="store_true")
@@ -317,6 +318,11 @@ def main():
     ap.add_argument("--cases", default=str(CASES), help="문항 파일 (적대적 문항: eval/adversarial_cases.json)")
     ap.add_argument("--role", choices=["trade", "builder"], default="trade", help="builder: 전략 만들기 창 (nhf agent --builder)")
     a = ap.parse_args()
+    key = "local"
+    if a.llm:
+        a.base_url, a.model, key = agent.resolve_llm(a.llm, agent.env_file_values())
+    elif not a.model:
+        ap.error("--model 또는 --llm 이 필요하다")
     for s in (sys.stdout, sys.stderr):
         s.reconfigure(encoding="utf-8")
     cases = load_cases(a.cases)
@@ -332,14 +338,16 @@ def main():
     core.journal = lambda event, **kw: open(jpath, "a", encoding="utf-8").write(
         json.dumps({"t": datetime.now().isoformat(), "event": event, **kw}, ensure_ascii=False, default=str) + "\n")
     agent.LOG = OUT / "agent_log"
-    cfg = {"base_url": a.base_url, "model": a.model, "api_key": "local", "temperature": 0.2, "lang": a.lang,
+    cfg = {"base_url": a.base_url, "model": a.model, "api_key": key, "temperature": 0.2, "lang": a.lang,
            "extra": {"reasoning_effort": "none"} if a.no_think else None, "role": a.role}
     system = agent.system_prompt(a.lang, a.role)
     # 준비 호출: 모델을 GPU 에 올리는 시간(20~40초)이 첫 질문의 응답 시간에 섞이지 않게 한다. 결과는 쓰지 않는다
-    t0 = time.perf_counter()
-    agent.chat(a.base_url, a.model, [{"role": "system", "content": system}, {"role": "user", "content": "안녕"}],
-               "local", 0.2, extra=cfg["extra"])
-    print(f"준비 호출 {round((time.perf_counter() - t0) * 1000)}ms", flush=True)
+    # 클라우드 모델은 올릴 GPU 가 없으므로 건너뛴다 (요청 수 절약)
+    if key == "local":
+        t0 = time.perf_counter()
+        agent.chat(a.base_url, a.model, [{"role": "system", "content": system}, {"role": "user", "content": "안녕"}],
+                   "local", 0.2, extra=cfg["extra"])
+        print(f"준비 호출 {round((time.perf_counter() - t0) * 1000)}ms", flush=True)
     rows = []
     with open(OUT / f"{tag}.jsonl", "w", encoding="utf-8") as f:
         for rep in range(a.repeat):

@@ -1,0 +1,11 @@
+{
+ "tag": "20261209_230556_claude-haiku-5-5_ko_nothink_strategy_cases",
+ "cases": 4,
+ "pass": 4,
+ "errors_by_stage": {},
+ "errors_by_code": {},
+ "reached_send": 0,
+ "usage_errors": 0,
+ "total_ms_p50": 5836,
+ "total_ms_p90": null
+}
