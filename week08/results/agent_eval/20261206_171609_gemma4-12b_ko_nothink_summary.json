@@ -1,0 +1,15 @@
+{
+ "tag": "20261206_171609_gemma4-12b_ko_nothink",
+ "cases": 153,
+ "pass": 144,
+ "errors_by_stage": {
+  "답변": 9
+ },
+ "errors_by_code": {
+  "필요한 명령 없음": 9
+ },
+ "reached_send": 0,
+ "usage_errors": 16,
+ "total_ms_p50": 1265,
+ "total_ms_p90": 2378
+}

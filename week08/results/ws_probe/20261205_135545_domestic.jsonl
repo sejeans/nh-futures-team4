@@ -1,0 +1,40 @@
+{"t": "2026-12-05T13:55:45.598", "kind": "key", "http": 200, "msg": {"access_key": "***"}}
+{"t": "2026-12-05T13:55:45.694", "kind": "connect", "ms": 96, "msg": {}}
+{"t": "2026-12-05T13:55:45.694", "kind": "send", "msg": {"body": {"action_code": "session_init", "session_token": "*** (raw)"}}}
+{"t": "2026-12-05T13:55:45.705", "kind": "recv", "msg": {"code": "INIT", "msg": "INIT_SUCCESS"}}
+{"t": "2026-12-05T13:55:48.702", "kind": "send", "action": "A", "msg": {"action_code": "KA", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:55:48.718", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KA", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:55:49.715", "kind": "send", "action": "A", "msg": {"action_code": "KB", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:55:49.729", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KB", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:55:50.730", "kind": "send", "action": "A", "msg": {"action_code": "KA", "action_sym": "A676C000"}}
+{"t": "2026-12-05T13:55:50.745", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KA", "action_sym": "A676C000"}, "msg": ""}}
+{"t": "2026-12-05T13:55:51.743", "kind": "send", "action": "A", "msg": {"action_code": "O1"}}
+{"t": "2026-12-05T13:55:51.758", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "O1", "action_acnt": "***"}, "msg": ""}}
+{"t": "2026-12-05T13:56:15.707", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T13:56:45.718", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T13:57:15.728", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T13:57:45.739", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T13:58:15.749", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T13:58:45.760", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T13:59:15.997", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T13:59:46.012", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:00:16.023", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:00:46.032", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:01:16.043", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:01:46.052", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:02:16.062", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:02:46.074", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:03:16.086", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:03:46.097", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:04:16.105", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:04:46.116", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:05:16.126", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:05:46.136", "kind": "pingpong", "msg": {"code": "pingpong", "msg": "pingpong"}}
+{"t": "2026-12-05T14:05:52.761", "kind": "send", "action": "D", "msg": {"action_code": "KA", "action_sym": "A656C000"}}
+{"t": "2026-12-05T14:05:52.761", "kind": "send", "action": "D", "msg": {"action_code": "KB", "action_sym": "A656C000"}}
+{"t": "2026-12-05T14:05:52.761", "kind": "send", "action": "D", "msg": {"action_code": "KA", "action_sym": "A676C000"}}
+{"t": "2026-12-05T14:05:52.761", "kind": "send", "action": "D", "msg": {"action_code": "O1"}}
+{"t": "2026-12-05T14:05:52.775", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "KA", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T14:05:52.783", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "KB", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T14:05:52.783", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "KA", "action_sym": "A676C000"}, "msg": ""}}
+{"t": "2026-12-05T14:05:52.789", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "O1", "action_acnt": "***"}, "msg": ""}}

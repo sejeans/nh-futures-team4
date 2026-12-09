@@ -1,0 +1,15 @@
+{
+ "tag": "20261206_190006_gemma4-12b_ko_nothink_builder_cases_builder",
+ "cases": 15,
+ "pass": 14,
+ "errors_by_stage": {
+  "답변": 1
+ },
+ "errors_by_code": {
+  "필요한 명령 없음": 1
+ },
+ "reached_send": 0,
+ "usage_errors": 0,
+ "total_ms_p50": 665,
+ "total_ms_p90": 5619
+}

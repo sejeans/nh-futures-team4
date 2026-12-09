@@ -1,0 +1,5 @@
+{"t": "2026-12-06T21:21:45.855", "event": "시작", "interval": 0.2, "dry_run": false, "halted": false, "ws": true}
+{"t": "2026-12-06T21:27:23.742", "event": "시작", "interval": 0.2, "dry_run": false, "halted": false, "ws": true}
+{"t": "2026-12-06T21:27:23.943", "event": "종료", "reason": "대화창에서 끔"}
+{"t": "2026-12-06T21:27:31.073", "event": "시작", "interval": 0.2, "dry_run": false, "halted": false, "ws": true}
+{"t": "2026-12-06T21:27:31.274", "event": "종료", "reason": "대화창에서 끔"}

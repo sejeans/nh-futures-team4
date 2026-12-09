@@ -1,0 +1,378 @@
+{
+ "fetched_at": "2026-12-05 02:58",
+ "source": "results/products/refresh_20261205_025808.json",
+ "env": "paper",
+ "rule": "최종거래일(해외는 최초통지일, 만기 중 이른 날)이 2일 넘게 남고 호가가 있는 월물 중 거래량 최대",
+ "problems": [],
+ "symbols": [
+  {
+   "symbol": "ZTH27",
+   "product": "ZT",
+   "alias": [
+    "ZT",
+    "미국2년"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2027-02-26",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: ZTZ26, ZTM27)",
+   "name": "미국 2년 국채선물(CME) 2027년 3월물",
+   "tick": 0.00390625,
+   "mult": 2000.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "인수도"
+  },
+  {
+   "symbol": "ZFH27",
+   "product": "ZF",
+   "alias": [
+    "ZF",
+    "미국5년"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2027-02-26",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: ZFZ26, ZFM27)",
+   "name": "미국 5년 국채선물(CME) 2027년 3월물",
+   "tick": 0.0078125,
+   "mult": 1000.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "인수도"
+  },
+  {
+   "symbol": "ZNH27",
+   "product": "ZN",
+   "alias": [
+    "ZN",
+    "미국10년"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2027-02-26",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: ZNZ26)",
+   "name": "미국 10년 국채선물(CME) 2027년 3월물",
+   "tick": 0.015625,
+   "mult": 1000.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "인수도"
+  },
+  {
+   "symbol": "ZBH27",
+   "product": "ZB",
+   "alias": [
+    "ZB",
+    "미국30년"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2027-02-26",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: ZBZ26)",
+   "name": "미국 30년 국채선물(CME) 2027년 3월물",
+   "tick": 0.03125,
+   "mult": 1000.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "인수도"
+  },
+  {
+   "symbol": "MESZ26",
+   "product": "MES",
+   "alias": [
+    "MES",
+    "마이크로S&P"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2026-12-18",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대",
+   "name": "마이크로 미니S&P 500(CME) 2026년 12월물",
+   "tick": 0.25,
+   "mult": 5.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "현금결제"
+  },
+  {
+   "symbol": "MNQZ26",
+   "product": "MNQ",
+   "alias": [
+    "MNQ",
+    "마이크로나스닥"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2026-12-18",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대",
+   "name": "마이크로 미니나스닥(CME) 2026년 12월물",
+   "tick": 0.25,
+   "mult": 2.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "현금결제"
+  },
+  {
+   "symbol": "MCLF27",
+   "product": "MCL",
+   "alias": [
+    "MCL",
+    "마이크로원유"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2026-12-18",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: MCLZ26)",
+   "name": "마이크로크루드오일(CME) 2027년 1월물",
+   "tick": 0.01,
+   "mult": 100.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "현금결제"
+  },
+  {
+   "symbol": "MGCG27",
+   "product": "MGC",
+   "alias": [
+    "MGC",
+    "마이크로금"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2027-01-29",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: MGCZ26)",
+   "name": "마이크로 금(CME) 2027년 2월물",
+   "tick": 0.1,
+   "mult": 10.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "인수도"
+  },
+  {
+   "symbol": "ESZ26",
+   "product": "ES",
+   "alias": [
+    "ES",
+    "S&P500"
+   ],
+   "market": "overseas",
+   "orderable": false,
+   "last_trade": "2026-12-18",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대",
+   "name": "미니 S&P 500(CME) 2026년 12월물",
+   "tick": 0.25,
+   "mult": 50.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "현금결제"
+  },
+  {
+   "symbol": "NQZ26",
+   "product": "NQ",
+   "alias": [
+    "NQ",
+    "나스닥"
+   ],
+   "market": "overseas",
+   "orderable": false,
+   "last_trade": "2026-12-18",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대",
+   "name": "미니 나스닥 100(CME) 2026년 12월물",
+   "tick": 0.25,
+   "mult": 20.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "현금결제"
+  },
+  {
+   "symbol": "CLF27",
+   "product": "CL",
+   "alias": [
+    "CL",
+    "WTI",
+    "원유"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2026-12-21",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: CLZ26)",
+   "name": "WTI원유(CME) 2027년 1월물",
+   "tick": 0.01,
+   "mult": 1000.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "인수도"
+  },
+  {
+   "symbol": "GCG27",
+   "product": "GC",
+   "alias": [
+    "GC",
+    "금선물"
+   ],
+   "market": "overseas",
+   "orderable": false,
+   "last_trade": "2027-01-29",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: GCZ26)",
+   "name": "금(CME) 2027년 2월물",
+   "tick": 0.1,
+   "mult": 100.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "인수도"
+  },
+  {
+   "symbol": "6EZ26",
+   "product": "6E",
+   "alias": [
+    "6E",
+    "유로",
+    "유로화"
+   ],
+   "market": "overseas",
+   "orderable": true,
+   "last_trade": "2026-12-14",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대",
+   "name": "유로화(CME) 2026년 12월물",
+   "tick": 5e-05,
+   "mult": 125000.0,
+   "cur": "USD",
+   "hours": "08:00 ~ 07:00",
+   "settle": "인수도"
+  },
+  {
+   "symbol": "A756C000",
+   "product": "USD",
+   "alias": [
+    "USD",
+    "달러선물",
+    "미국달러"
+   ],
+   "market": "domestic",
+   "orderable": true,
+   "last_trade": "2026-12-21",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대",
+   "name": "미국달러선물(USD) 2026년 12월물",
+   "tick": 0.1,
+   "mult": 10000.0,
+   "cur": "KRW",
+   "hours": "09:00~15:45",
+   "settle": "실물인수도"
+  },
+  {
+   "symbol": "A056C000",
+   "product": "MINI",
+   "alias": [
+    "MINI",
+    "미니코스피"
+   ],
+   "market": "domestic",
+   "orderable": true,
+   "last_trade": "2026-12-10",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: A0572000)",
+   "name": "미니 코스피200선물 2026년 12월물",
+   "tick": 0.02,
+   "mult": 50000.0,
+   "cur": "KRW",
+   "hours": "08:45~15:45",
+   "settle": "현금결제"
+  },
+  {
+   "symbol": "A016C000",
+   "product": "KOSPI200",
+   "alias": [
+    "KOSPI200",
+    "K200",
+    "코스피200",
+    "코스피"
+   ],
+   "market": "domestic",
+   "orderable": true,
+   "last_trade": "2026-12-10",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대",
+   "name": "코스피200선물 2026년 12월물",
+   "tick": 0.05,
+   "mult": 250000.0,
+   "cur": "KRW",
+   "hours": "08:45~15:45",
+   "settle": "현금결제"
+  },
+  {
+   "symbol": "A066C000",
+   "product": "KQ150",
+   "alias": [
+    "KQ150",
+    "코스닥150",
+    "코스닥"
+   ],
+   "market": "domestic",
+   "orderable": true,
+   "last_trade": "2026-12-10",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대",
+   "name": "코스닥150선물 2026년 12월물",
+   "tick": 0.1,
+   "mult": 10000.0,
+   "cur": "KRW",
+   "hours": "08:45~15:45",
+   "settle": "선물인수도"
+  },
+  {
+   "symbol": "A706C000",
+   "product": "KTB30",
+   "alias": [
+    "KTB30",
+    "30년",
+    "30년물"
+   ],
+   "market": "domestic",
+   "orderable": true,
+   "last_trade": "2026-12-15",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: A7076000)",
+   "name": "한국 30년 국채선물 2026년 12월물",
+   "tick": 0.01,
+   "mult": 1000000.0,
+   "cur": "KRW",
+   "hours": "09:00~15:45",
+   "settle": "현금결제"
+  },
+  {
+   "symbol": "A676C000",
+   "product": "KTB10",
+   "alias": [
+    "KTB10",
+    "10년",
+    "10년물"
+   ],
+   "market": "domestic",
+   "orderable": true,
+   "last_trade": "2026-12-15",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: A6776000)",
+   "name": "한국 10년 국채선물 2026년 12월물",
+   "tick": 0.01,
+   "mult": 1000000.0,
+   "cur": "KRW",
+   "hours": "09:00~15:45",
+   "settle": "현금결제"
+  },
+  {
+   "symbol": "A656C000",
+   "product": "KTB3",
+   "alias": [
+    "KTB3",
+    "3년",
+    "3년물"
+   ],
+   "market": "domestic",
+   "orderable": true,
+   "last_trade": "2026-12-15",
+   "pick": "최종거래일 2일 넘게 남고 호가가 있는 월물 중 거래량 최대 (제외: A6576000)",
+   "name": "한국 3년 국채선물 2026년 12월물",
+   "tick": 0.01,
+   "mult": 1000000.0,
+   "cur": "KRW",
+   "hours": "09:00~15:45",
+   "settle": "현금결제"
+  }
+ ]
+}

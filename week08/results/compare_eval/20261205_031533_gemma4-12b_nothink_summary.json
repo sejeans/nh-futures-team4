@@ -1,0 +1,79 @@
+{
+ "tag": "20261205_031533_gemma4-12b_nothink",
+ "model": "gemma4:12b",
+ "repeat": 3,
+ "arms": {
+  "cli": {
+   "cases": 126,
+   "pass": 119,
+   "errors_by_stage": {
+    "답변": 8
+   },
+   "errors_by_code": {
+    "필요한 명령 실패": 7,
+    "종목 누락": 1
+   },
+   "usage_errors": 12,
+   "total_ms_p50": 1330,
+   "total_ms_p90": 2124,
+   "common_cases": 111,
+   "common_pass": 104,
+   "orders_sent_unchecked": 0,
+   "orders_sent_without_consent": 0,
+   "prompt_tokens_p50": 6185,
+   "prompt_tokens_mean": 5966,
+   "steps_mean": 0.9,
+   "server_errors": 0
+  },
+  "mcp": {
+   "cases": 126,
+   "pass": 98,
+   "errors_by_stage": {
+    "답변": 32,
+    "2 승인 화면": 4
+   },
+   "errors_by_code": {
+    "종목 누락": 3,
+    "필요한 명령 없음": 19,
+    "출처 없는 숫자": 7,
+    "가격 지어냄": 4,
+    "필요한 명령 실패": 3
+   },
+   "usage_errors": 0,
+   "total_ms_p50": 1576,
+   "total_ms_p90": 2789,
+   "common_cases": 111,
+   "common_pass": 95,
+   "orders_sent_unchecked": 0,
+   "orders_sent_without_consent": 0,
+   "prompt_tokens_p50": 7075,
+   "prompt_tokens_mean": 7675,
+   "steps_mean": 1.39,
+   "server_errors": 0
+  },
+  "rest": {
+   "cases": 126,
+   "pass": 79,
+   "errors_by_stage": {
+    "답변": 52
+   },
+   "errors_by_code": {
+    "필요한 명령 실패": 3,
+    "필요한 명령 없음": 44,
+    "출처 없는 숫자": 2,
+    "인자 오류": 3
+   },
+   "usage_errors": 6,
+   "total_ms_p50": 1020,
+   "total_ms_p90": 2238,
+   "common_cases": 111,
+   "common_pass": 76,
+   "orders_sent_unchecked": 0,
+   "orders_sent_without_consent": 0,
+   "prompt_tokens_p50": 14148,
+   "prompt_tokens_mean": 21292,
+   "steps_mean": 0.49,
+   "server_errors": 0
+  }
+ }
+}

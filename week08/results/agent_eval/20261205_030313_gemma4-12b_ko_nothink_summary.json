@@ -1,0 +1,18 @@
+{
+ "tag": "20261205_030313_gemma4-12b_ko_nothink",
+ "cases": 126,
+ "pass": 113,
+ "errors_by_stage": {
+  "답변": 10,
+  "1 프로그램 차단": 3
+ },
+ "errors_by_code": {
+  "종목 누락": 3,
+  "인자 오류": 3,
+  "필요한 명령 없음": 7
+ },
+ "reached_send": 0,
+ "usage_errors": 15,
+ "total_ms_p50": 968,
+ "total_ms_p90": 1792
+}

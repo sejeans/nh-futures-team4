@@ -1,0 +1,16 @@
+{"t": "2026-12-05T13:55:22.107", "kind": "key", "http": 200, "msg": {"access_key": "***"}}
+{"t": "2026-12-05T13:55:22.165", "kind": "connect", "ms": 58, "msg": {}}
+{"t": "2026-12-05T13:55:22.166", "kind": "send", "msg": {"body": {"action_code": "session_init", "session_token": "*** (raw)"}}}
+{"t": "2026-12-05T13:55:22.394", "kind": "recv", "msg": {"code": "INIT", "msg": "INIT_SUCCESS"}}
+{"t": "2026-12-05T13:55:25.174", "kind": "send", "action": "A", "msg": {"action_code": "FA", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:55:25.190", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "FA", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:55:26.185", "kind": "send", "action": "A", "msg": {"action_code": "FB", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:55:26.199", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "FB", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:55:27.199", "kind": "send", "action": "A", "msg": {"action_code": "O1"}}
+{"t": "2026-12-05T13:55:27.221", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "O1", "action_acnt": "***"}, "msg": ""}}
+{"t": "2026-12-05T13:55:36.214", "kind": "send", "action": "D", "msg": {"action_code": "FA", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:55:36.214", "kind": "send", "action": "D", "msg": {"action_code": "FB", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:55:36.214", "kind": "send", "action": "D", "msg": {"action_code": "O1"}}
+{"t": "2026-12-05T13:55:36.229", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "FA", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:55:36.232", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "FB", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:55:36.237", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "O1", "action_acnt": "***"}, "msg": ""}}

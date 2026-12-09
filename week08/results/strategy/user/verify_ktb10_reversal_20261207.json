@@ -1,0 +1,22 @@
+{
+ "called_at": "2026-12-07T11:01:50",
+ "what": "examples/ktb10-reversal.json 을 rules 엔진으로 실행한 거래와 ktb10_reversal 모듈(5주차 재현) 거래 대조. 데이터 strategies/data/daily_A676C000_cont_20261116_1025.json.gz, 2026-11-14 이전 (12/07 수정: 엔진 수수료를 수수료표 정액 3,460원으로 계산. 모듈은 5주차 원본 그대로 0.0071pt)",
+ "trades_engine": 882,
+ "trades_module": 882,
+ "same_trades": true,
+ "only_engine": [],
+ "only_module": [],
+ "gross_krw": {
+  "engine": 45510000,
+  "module": 45510000,
+  "same": true
+ },
+ "net_krw": {
+  "engine": 30586560,
+  "module": 30427800
+ },
+ "cost_krw": {
+  "engine": 14923440,
+  "module": 15082200
+ }
+}

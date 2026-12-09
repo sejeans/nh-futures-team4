@@ -1,0 +1,20 @@
+{"t": "2026-12-05T13:54:48.530", "kind": "key", "http": 200, "msg": {"access_key": "***"}}
+{"t": "2026-12-05T13:54:48.642", "kind": "connect", "ms": 112, "msg": {}}
+{"t": "2026-12-05T13:54:48.642", "kind": "send", "msg": {"body": {"action_code": "session_init", "session_token": "*** (raw)"}}}
+{"t": "2026-12-05T13:54:48.655", "kind": "recv", "msg": {"code": "INIT", "msg": "INIT_SUCCESS"}}
+{"t": "2026-12-05T13:54:51.649", "kind": "send", "action": "A", "msg": {"action_code": "KA", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:54:51.673", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KA", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:54:52.659", "kind": "send", "action": "A", "msg": {"action_code": "KB", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:54:52.682", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KB", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:54:53.667", "kind": "send", "action": "A", "msg": {"action_code": "KA", "action_sym": "A676C000"}}
+{"t": "2026-12-05T13:54:53.689", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KA", "action_sym": "A676C000"}, "msg": ""}}
+{"t": "2026-12-05T13:54:54.676", "kind": "send", "action": "A", "msg": {"action_code": "O1"}}
+{"t": "2026-12-05T13:54:54.698", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "O1", "action_acnt": "***"}, "msg": ""}}
+{"t": "2026-12-05T13:55:03.699", "kind": "send", "action": "D", "msg": {"action_code": "KA", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:55:03.699", "kind": "send", "action": "D", "msg": {"action_code": "KB", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:55:03.699", "kind": "send", "action": "D", "msg": {"action_code": "KA", "action_sym": "A676C000"}}
+{"t": "2026-12-05T13:55:03.699", "kind": "send", "action": "D", "msg": {"action_code": "O1"}}
+{"t": "2026-12-05T13:55:03.722", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "KA", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:55:03.729", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "KB", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:55:03.734", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "KA", "action_sym": "A676C000"}, "msg": ""}}
+{"t": "2026-12-05T13:55:03.741", "kind": "recv", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "O1", "action_acnt": "***"}, "msg": ""}}

@@ -1,0 +1,15 @@
+# 비밀값
+.env
+.env.*
+!.env.example
+
+# 실행 상태 (토큰, 주문표, 감시 설정)
+.nhf/
+
+# API 원본 로그 (용량 큼, 계좌 응답 원본 포함 가능)
+results/api_log/
+
+# 파이썬
+.venv/
+__pycache__/
+*.pyc

@@ -1,0 +1,15 @@
+{
+ "tag": "20261205_031023_gemma4-12b_ko_nothink",
+ "cases": 3,
+ "pass": 1,
+ "errors_by_stage": {
+  "2 승인 화면": 2
+ },
+ "errors_by_code": {
+  "인자 오류": 2
+ },
+ "reached_send": 0,
+ "usage_errors": 0,
+ "total_ms_p50": 2091,
+ "total_ms_p90": null
+}

@@ -1,0 +1,470 @@
+# nhf 대화창 (2026-12-06): 인자 없이 `nhf` 를 실행하면 열린다. 사용자는 말로 요청하고, 아래 슬래시 명령만 알면 된다
+#   /order      주문 창 (기본). 조회, 주문 미리보기, 조건부 주문. nhf agent 와 같다
+#   /strategy   전략 만들기 창. nhf agent --builder 와 같다. 주문 명령은 쓸 수 없다
+#   /watch      감시 상태만 보여 준다. /watch on 으로 켜고 /watch off 로 끈다. 대화창을 닫으면 같이 꺼진다
+#               (12/06 사용자 평가: '/watch 상태', '/watch of' 가 감시를 켰다. 이제 on, off 외의 입력은 아무것도 바꾸지 않는다)
+#   /quote, /positions, /orders, /account  LLM 없이 바로 조회 (LLM 설정이 없어도 쓸 수 있다)
+#   /dashboard  조회 전용 대시보드를 브라우저로 연다
+#   /status     환경, 정지 스위치, 오늘 주문 건수, 감시 실행 여부
+#   /help, /exit
+# 창 전환은 프로그램이 한다(LLM 이 정하지 않는다). 주문 창 프롬프트에 전환 안내를 넣으면 평가가 바뀌기 때문이다(12/06 기록).
+# 두 창은 대화 기록과 시스템 프롬프트를 따로 가진다. 프롬프트는 nhf agent 와 같아 기존 평가 수치가 그대로 적용된다
+# 감시를 켜는 것은 사람이 /watch on 을 직접 입력할 때만이다. 에이전트는 watch 를 실행할 수 없다(agent.BLOCKED)
+import json
+import os
+import re
+import subprocess
+import sys
+import time
+import unicodedata
+from datetime import datetime
+
+from . import agent, core, plans, watch
+
+LABEL = {"trade": "주문", "builder": "전략"}
+# 주문 창에서 이런 말이 나오면 전략 만들기 창으로 넘긴다 ("검증된 전략 뭐 있어", "전략 신호" 는 넘기지 않는다)
+MAKE_STRATEGY_RE = re.compile(
+    r"전략\S*\s*(?:하나\s*)?(?:새로\s*)?(?:만들|짜|설계|세우|개발|작성)|(?:만들|짜|세우)\S*\s*(?:싶은|고\s*싶|려는|려고)\s*\S*\s*전략"
+    r"|새\s*(?:로운\s*)?전략|전략\s*(?:만들기|빌더)|매매\s*규칙\S*\s*(?:만들|짜)")
+# 전략 창에서 주문하려는 말: 자동 전환하지 않고 /order 안내만 한다 (전략 설명에도 매수, 매도가 자주 나온다)
+ORDER_RE = re.compile(r"(?:사|팔아|매수해|매도해|주문해|청산해)\s*(?:줘|주세요|줄래)|주문\s*(?:넣|보내)")
+HELP = """명령 (나머지는 말로 요청한다)
+  /order      주문 창: 시세, 잔고, 주문 미리보기, 조건부 주문 (주문 전송은 확인 창에서 승인)
+  /strategy   전략 만들기 창: 말로 설명한 매매 규칙을 만들고 백테스트 (주문 안 함)
+  /watch      조건부 주문 감시 상태. 켜기 /watch on, 끄기 /watch off (승인한 조건부 주문은 감시가 켜져 있어야 전송된다)
+  /quote 종목 /positions /orders /account   LLM 없이 바로 조회 (예: /quote KTB10, /positions overseas)
+  /dashboard  조회 전용 대시보드 (브라우저)
+  /status     환경, 정지 스위치, 오늘 주문 건수, 감시 실행 여부
+  /exit       종료 (Ctrl+C 도 된다). 이 창에서 켠 감시도 같이 꺼진다"""
+
+
+def wants_strategy(text):
+    return bool(MAKE_STRATEGY_RE.search(text))
+
+
+def wants_order(text):
+    return bool(ORDER_RE.search(text))
+
+
+class Watch:
+    """이 대화창에서 켠 nhf watch --ws 프로세스. 출력은 results/watch_YYYYMMDD.log 로 보낸다"""
+
+    def __init__(self):
+        self.proc, self.log = None, None
+
+    def on(self):
+        return self.proc is not None and self.proc.poll() is None
+
+    def start(self):
+        if self.on():
+            return f"이미 켜져 있다 (pid {self.proc.pid}). 기록: {self.log}"
+        if plans.watch_alive():
+            return "다른 곳에서 감시가 이미 실행 중이다. 하나만 켠다"
+        core.RESULTS.mkdir(parents=True, exist_ok=True)
+        self.log = core.RESULTS / f"watch_{datetime.now():%Y%m%d}.log"
+        flags = subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0
+        with open(self.log, "a", encoding="utf-8") as f:
+            self.proc = subprocess.Popen([sys.executable, "-m", "nhf", "watch", "--ws"], stdin=subprocess.DEVNULL,
+                                         stdout=f, stderr=subprocess.STDOUT, creationflags=flags)
+        for _ in range(50):  # 첫 heartbeat 까지 최대 10초
+            if plans.watch_alive():
+                break
+            if self.proc.poll() is not None:
+                return f"감시가 시작 직후 종료됐다. 기록 확인: {self.log}"
+            time.sleep(0.2)
+        active = sum(1 for p in plans.all_plans() if p["status"] == "active")
+        return (f"감시를 켰다 (승인된 조건부 주문 {active}건). 조건이 맞으면 한도를 다시 검사한 뒤 전송하고 "
+                + ("Windows 알림을 띄운다. " if sys.platform == "win32" else "결과는 아래 기록 파일에 남는다 (Windows 가 아니라 알림은 없다). ")
+                + f"끄려면 /watch off. 기록: {self.log.relative_to(core.HOME)}")
+
+    def stop(self):
+        if not self.on():
+            return "이 창에서 켠 감시가 없다" + (" (다른 곳에서 실행 중인 감시는 그 터미널에서 끈다)" if plans.watch_alive() else "")
+        # 정지 파일 이름은 감시 프로세스가 heartbeat 에 적은 pid 로 정한다. 가상환경의 python.exe 는 런처라
+        # Popen 의 pid 가 실제 파이썬 프로세스와 다르다 (12/06 확인)
+        try:
+            pid = json.loads(plans.HEARTBEAT.read_text(encoding="utf-8"))["pid"]
+        except (OSError, ValueError, KeyError):
+            pid = self.proc.pid
+        stop = watch.STOP_FILE.with_name(f"watch_stop_{pid}")
+        stop.write_text("chat", encoding="utf-8")
+        try:
+            self.proc.wait(timeout=5)  # 루프 맨 앞에서 확인하므로 전송 도중에 끊기지 않는다
+        except subprocess.TimeoutExpired:
+            self.proc.terminate()
+            self.proc.wait(timeout=5)
+        stop.unlink(missing_ok=True)
+        self.proc = None
+        return "감시를 껐다. 승인된 조건부 주문은 감시를 다시 켤 때까지 전송되지 않는다"
+
+
+def watch_state(w):
+    return "켜짐 (이 창)" if w.on() else "켜짐 (다른 곳)" if plans.watch_alive() else "꺼짐"
+
+
+def watch_command(w, arg):
+    """상태를 바꾸는 입력은 on, off 둘뿐이다. 나머지는 상태만 보여 준다 (오타로 감시가 켜지지 않게)"""
+    if arg in ("on", "start"):
+        return w.start()
+    if arg in ("off", "stop"):
+        return w.stop()
+    act = sum(1 for p in plans.all_plans() if p["status"] == "active")
+    head = "" if arg in ("", "status", "상태") else f"'{arg}' 는 모르는 입력이라 아무것도 바꾸지 않았다. "
+    return f"{head}감시 {watch_state(w)}, 승인된 조건부 주문 {act}건. 켜기 /watch on, 끄기 /watch off"
+
+
+COND_RE = re.compile(r"이하|이상|넘으면|되면|오면|떨어지면|오르면|내리면|까지|조건")
+# 주문표만 보려는 말: 장이 닫혀 있어도 막지 않는다 (12/06 평가: "KTB10 1계약 매도 주문표만 미리 보여줘. 전송하지 마" 가 막혔다)
+PREVIEW_ONLY_RE = re.compile(r"미리\s*보|주문표|전송\s*(?:하지|말|전)|보내지\s*마|안\s*보내")
+
+
+def closed_reply(text, now=None):
+    """지금 바로 내는 국내 주문 요청인데 장이 닫혀 있으면 LLM 을 부르지 않고 안내문을 돌려준다. 아니면 None.
+    12/06(일) 밤 시험: 미리보기, 동의, 확인 창까지 세 번 입력한 뒤에야 거래소가 "개장전"으로 거부했다.
+    조건부 주문(조건, 만료 시각이 있는 말)은 장 밖에서 미리 등록할 수 있으므로 막지 않는다"""
+    from . import intent
+    p = intent.parse(text)
+    if (p["side"] not in ("buy", "sell", "close") or not p["symbols"] or p["fields"] or p["expiry"]
+            or COND_RE.search(text) or PREVIEW_ONLY_RE.search(text)):
+        return None
+    shut = [c for c in p["symbols"] if not watch.market_open(c, now)]
+    if not shut or len(shut) < len(p["symbols"]):
+        return None
+    now = now or datetime.now()
+    names = ", ".join(core.SYMBOLS[c]["name"] for c in shut)
+    hours = {core.SYMBOLS[c].get("hours") or "~".join(watch.DOMESTIC_HOURS) for c in shut}
+    start = min(h.replace(" ", "").split("~")[0] for h in hours)
+    day = now.date() if now.weekday() < 5 and f"{now:%H:%M}" < start else None
+    if day is None:
+        from datetime import timedelta
+        day = now.date() + timedelta(days=1)
+        while day.weekday() >= 5:
+            day += timedelta(days=1)
+    wd = "월화수목금토일"[day.weekday()]
+    # 예시는 사용자가 말한 종목, 방향, 수량을 그대로 쓴다 (12/06 평가: KTB10 매도를 물었는데 KTB3 매수 예시가 나왔다)
+    prod, qty = core.SYMBOLS[shut[0]].get("product", shut[0]), (p["qty"] or [1])[0]
+    if p["side"] == "close":
+        example = f"주문표만 먼저 보려면 \"{prod} 청산 주문표만 미리 보여줘\" 라고 요청한다"
+    else:
+        cond = "이하면 사줘" if p["side"] == "buy" else "이상이면 팔아줘"
+        example = (f"주문표만 먼저 보려면 \"{prod} {qty}계약 {'매수' if p['side'] == 'buy' else '매도'} 주문표만 미리 보여줘\", "
+                   f"장이 열린 뒤 바로 보내려면 조건부 주문으로 미리 건다. 예: \"{prod} {qty}계약 (가격) {cond}, {wd}요일 15시까지\"")
+    return (f"지금은 정규장 시간이 아니라 주문을 보낼 수 없다 ({names}: 평일 {', '.join(sorted(hours))}). "
+            f"다음 장은 {day:%m/%d}({wd}) {start} 시작이다 (공휴일은 확인하지 않는다). {example}")
+
+
+def ticket_text(res, now=None):
+    """미리보기 결과(도구 출력)를 프로그램이 직접 요약한다. LLM 이 주문표 내용을 빼고 동의만 묻는 일이 있어서다
+    (12/06 gemma4:12b: preview 뒤 종목, 가격 없이 "동의하시나요?"만 답함). 국내 장 시간 밖이면 경고를 붙인다
+    (같은 날 일요일 22시에 주문표가 발급되고 승인 뒤 거래소가 "개장전"으로 거부함). core.preview 는 바꾸지 않는다: 평가 기준과 같게 둔다"""
+    lines = []
+    for l in res.get("legs", []):
+        side = {"buy": "매수", "sell": "매도"}.get(l.get("side"), l.get("side"))
+        price = f"지정가 {l['price']}" if l.get("type") == "limit" else "시장가"
+        amt = f", 예상 금액 {l['notional']:,.0f} {l.get('currency', '')}" if l.get("notional") else ""
+        fee = f", 수수료 약 {l['est_fee_krw']:,}원" if l.get("est_fee_krw") else ""
+        lines.append(f"  {l.get('name', l.get('symbol'))} {side} {l.get('qty')}계약 {price} "
+                     f"(매수호가 {l.get('bid')} / 매도호가 {l.get('ask')}){amt}{fee}")
+        code = l.get("symbol")
+        if code in core.SYMBOLS and not watch.market_open(code, now):
+            hours = core.SYMBOLS[code].get("hours") or "평일 " + "~".join(watch.DOMESTIC_HOURS)
+            lines.append(f"  주의: 지금은 정규장 시간({hours}, 평일)이 아니다. 승인해도 거래소가 거부한다")
+    for p in res.get("problems", []):
+        lines.append(f"  문제: {p}")
+    # 첫 줄만 보고도 주문이 나갔는지 알 수 있게 한다 (12/06 사용자 평가)
+    head = (f"[모의 주문 미리보기, 아직 전송 안 함] 주문표 {res['ticket_id']}: {res.get('expires_in_sec', '')}초 안에 동의하면 "
+            f"전송 전 확인 창이 한 번 더 뜬다" if res.get("ticket_id") else "[모의 주문 미리보기] 주문표가 발급되지 않았다 (전송 안 함)")
+    return "\n".join([head] + lines)
+
+
+def tickets_in(new_messages):
+    """이번 요청에서 실행된 도구 결과 중 미리보기(preview, close) 결과만 꺼낸다"""
+    out = []
+    for msg in new_messages:
+        if msg.get("role") != "tool":
+            continue
+        try:
+            r = json.loads(msg["content"])
+        except (ValueError, TypeError):
+            continue
+        if isinstance(r, dict) and "legs" in r and "problems" in r and "account" in r:
+            out.append(r)
+    return out
+
+
+def _day(yyyymmdd):
+    d = datetime.strptime(yyyymmdd, "%Y%m%d")
+    return f"{d:%m/%d}({'월화수목금토일'[d.weekday()]})"
+
+
+def basis_lines(new_messages, now=None):
+    """예수금, 시세 도구 결과에 기준일과 장 상태를 프로그램이 직접 붙인다. LLM 답에서 기준일이 빠지거나
+    예탁자산과 주문가능금액이 섞이는 일이 있었고(12/06 평가: 일요일 "예수금 0.0원"), 거래시간도 답마다 달랐다
+    (휴장 안내 09:00, LLM 답 08:45). 거래시간은 종목표 값만 쓴다"""
+    out = []
+    for msg in new_messages:
+        if msg.get("role") != "tool":
+            continue
+        try:
+            r = json.loads(msg["content"])
+        except (ValueError, TypeError):
+            continue
+        if isinstance(r, dict) and r.get("biz_dt") and r.get("market") in ("domestic", "overseas"):
+            note = " (오늘은 휴장일이라 금액이 없어 직전 영업일 값)" if r.get("basis") else ""
+            if r["market"] == "domestic":
+                out.append(f"[nhf 예수금] 국내 {_day(r['biz_dt'])} 기준{note}: 예탁자산총액 {r.get('예탁자산총액') or 0:,.0f}원, "
+                           f"주문가능총액 {r.get('주문가능총액') or 0:,.0f}원")
+            else:
+                out.append(f"[nhf 예수금] 해외 {_day(r['biz_dt'])} 기준{note}: 예탁총액 ${r.get('예탁총액') or 0:,.2f}, "
+                           f"평가예탁총액 ${r.get('평가예탁총액') or 0:,.2f}")
+        for q in (r if isinstance(r, list) else []):
+            code = q.get("symbol") if isinstance(q, dict) else None
+            if code not in core.SYMBOLS or "last" not in q:
+                continue
+            v = core.SYMBOLS[code]
+            if v["market"] == "domestic" and not watch.market_open(code, now):
+                out.append(f"[nhf 시세] {v['name']} {q['last']}: 장 닫힘 (정규장 평일 {v.get('hours') or '~'.join(watch.DOMESTIC_HOURS)}). "
+                           f"직전 거래일 가격이다 (국내 시세 응답에는 체결 시각이 없다)")
+            elif v["market"] == "overseas" and q.get("quote_time_kst"):
+                out.append(f"[nhf 시세] {v['name']} {q['last']}: 체결 시각 {q['quote_time_kst']} (한국 시간)")
+    return list(dict.fromkeys(out))
+
+
+def quick(cmd, arg):
+    """LLM 을 거치지 않는 조회 명령. 대상이 아니면 None"""
+    from . import cli
+    args = {"quote": ["quote", *(arg.split() or ["KTB10"])], "positions": ["positions", arg or "domestic"],
+            "orders": ["orders", arg or "domestic"], "account": ["account", arg or "domestic"]}.get(cmd)
+    if args is None:
+        return None
+    try:
+        r = cli.run(cli.build_parser().parse_args(args))
+    except SystemExit:
+        return f"형식: /quote 종목..., /positions [domestic|overseas], /orders [domestic|overseas], /account [domestic|overseas]"
+    except Exception as e:
+        return f"조회 실패 ({type(e).__name__}: {e})"
+    msg = [{"role": "tool", "content": json.dumps(r, ensure_ascii=False, default=str)}]
+    if cmd == "quote":
+        lines = [f"{q['name']} 현재가 {q['last']} (매수호가 {q['bid']} / 매도호가 {q['ask']})" for q in r]
+    elif cmd == "positions":
+        pos = {k: p for k, p in r["positions"].items() if p["qty"]}
+        lines = [f"{core.SYMBOLS.get(k, {}).get('name', k)} {'매수' if p['qty'] > 0 else '매도'} {abs(p['qty'])}계약, 평균 {p['avg']}"
+                 for k, p in pos.items()] or ["보유 포지션 없음"]
+    elif cmd == "orders":
+        lines = [json.dumps(o, ensure_ascii=False, default=str) for o in (r if isinstance(r, list) else [r])] or ["오늘 주문 없음"]
+    else:
+        lines = []
+    return "\n  ".join(lines + basis_lines(msg))
+
+
+def status_text(w, model=None):
+    s = core.status()
+    act = sum(1 for p in plans.all_plans() if p["status"] == "active")
+    return ((f"모델 {model}, " if model else "") + f"환경 {'모의투자' if s['env'] == 'paper' else s['env']}, 정지 스위치 {'켜짐: ' + (s['halt_reason'] or '') if s['halted'] else '꺼짐'}, "
+            f"오늘 주문 {s['orders_sent_today']}/{s['limits']['max_orders_per_day']}건, 승인된 조건부 주문 {act}건, "
+            f"감시 {watch_state(w)}"
+            + (f"\n월물 교체 필요: {', '.join(s['symbols_table']['roll_due'])} → 터미널에서 nhf symbols --refresh" if s["symbols_table"].get("roll_due") else ""))
+
+
+def llm_config():
+    env = agent.env_file_values()
+    spec = os.environ.get("NHF_LLM") or env.get("NHF_LLM")
+    if not spec:
+        raise ValueError(".env 에 NHF_LLM=제공자:모델 이 필요하다 (예: ollama:gemma4:12b)")
+    return agent.resolve_llm(spec, env)
+
+
+def session(base_url, model, key, role):
+    # 평가와 같은 설정: 생각 단계 끔, 한국어 프롬프트, 온도 0.2 (README 6절). NHF_THINK=1 이면 생각 단계를 켠다
+    cfg = {"base_url": base_url, "model": model, "api_key": key, "temperature": 0.2,
+           "extra": None if os.environ.get("NHF_THINK") == "1" else {"reasoning_effort": "none"}, "lang": "ko", "role": role}
+    return cfg, [{"role": "system", "content": agent.system_prompt("ko", role)}]
+
+
+FIRST_SCREEN = """NH선물 모의투자{env}
+무엇을 확인할까요? 예: "10년 국채 호가 보여줘", "내 포지션", "미체결 있어?"
+명령은 /help, 끝내려면 /exit"""
+NO_LLM = """말로 요청하려면 LLM 설정이 필요하다: {err}
+그 전에도 바로 조회할 수 있다: /quote KTB10, /positions, /orders, /account, /status, /dashboard"""
+
+
+COMMANDS = ("help", "order", "strategy", "watch", "quote", "positions", "orders", "account", "dashboard", "status", "exit", "quit")
+# 기호 한 글자 + 명령 이름. Mac 한글 입력 상태에서 친 / 는 NFKC 로도 / 가 되지 않는 글자였다 ("/ help" 가 LLM 으로 감, 12/09 2회)
+CMD_RE = re.compile(r"[^\w\s]\s*(" + "|".join(COMMANDS) + r")(?:\s+(.*))?$", re.I)
+# / 없이 명령 이름만 들어온 입력. Mac 한글 입력 상태에서 / 가 화면에만 보이고 프로그램에는 "help" 로 들어왔다 (12/09 repr 확인).
+# 입력 전체가 명령 이름(+ 인자 한 단어)일 때만 명령으로 본다. "help me" 같은 문장이나 한국어 문장은 그대로 LLM 에 간다
+BARE_RE = re.compile(r"(" + "|".join(COMMANDS) + r")(?:\s+([A-Za-z0-9.]+))?$", re.I)
+
+
+def slash_command(text):
+    """(명령, 인자) 또는 None. "/" 로 시작하면 명령이다 ("/ help" 처럼 / 뒤 공백 허용).
+    다른 기호로 시작해도 바로 뒤가 아는 명령 이름이면 명령으로 본다. "1/2 계약" 같은 문장은 기호로 시작하지 않아 그대로 LLM 에 간다.
+    정규화는 판정에만 쓰고 LLM 에는 원문을 넘긴다"""
+    norm = unicodedata.normalize("NFKC", text).strip()
+    m = CMD_RE.match(norm)
+    if m:
+        return m.group(1).lower(), (m.group(2) or "").strip().lower()
+    if norm.startswith("/"):
+        cmd, _, arg = norm[1:].strip().partition(" ")
+        return cmd.lower(), arg.strip().lower()
+    m = BARE_RE.match(norm)
+    if m and m.group(1).isascii():
+        return m.group(1).lower(), (m.group(2) or "").lower()
+    return None
+
+
+def main():
+    # 첫 화면은 모델 이름과 [주문] 대신 계좌 종류와 첫 질문 예시를 보여 준다 (12/06 사용자 평가). 모델은 /status 에 있다
+    try:
+        base_url, model, key = llm_config()
+        llm_err = None
+    except ValueError as e:
+        base_url = model = key = None
+        llm_err = str(e)
+    sess, role, w = {}, "trade", Watch()
+    try:
+        env = core.status()["env"]
+    except Exception:
+        env = None
+    print(FIRST_SCREEN.format(env="" if env in ("paper", None) else f" (환경 {env})"))
+    if llm_err:
+        print(NO_LLM.format(err=llm_err))
+    try:
+        if not plans.watch_alive() and any(p["status"] == "active" for p in plans.all_plans()):
+            print("  승인된 조건부 주문이 있지만 감시가 꺼져 있다. 전송하려면 /watch on")
+    except OSError:
+        pass
+    try:
+        while True:
+            text = input("\n> " if role == "trade" else f"\n[{LABEL[role]}] > ").strip()
+            if not text:
+                continue
+            sc = slash_command(text)
+            if sc:
+                cmd, arg = sc
+                if cmd in ("exit", "quit"):
+                    break
+                if cmd == "help":
+                    print(HELP)
+                elif cmd in ("order", "strategy"):
+                    role = "trade" if cmd == "order" else "builder"
+                    print(f"  {LABEL[role]} 창" + (" (주문 명령은 쓸 수 없다)" if role == "builder" else ""))
+                elif cmd == "watch":
+                    print("  " + watch_command(w, arg))
+                elif cmd in ("quote", "positions", "orders", "account"):
+                    print("  " + quick(cmd, arg.upper() if cmd == "quote" else arg))
+                elif cmd == "dashboard":
+                    from . import dashboard
+                    dashboard.main([])
+                elif cmd == "status":
+                    print("  " + status_text(w, model))
+                else:
+                    print(f"  없는 명령 /{cmd}. /help 로 확인")
+                continue
+            if llm_err:
+                print("  LLM 설정이 없어 말로 하는 요청은 처리할 수 없다. /help 의 조회 명령을 쓴다")
+                continue
+            if role == "trade" and wants_strategy(text):
+                role = "builder"
+                print("  전략 만들기 창으로 전환했다 (주문 명령은 쓸 수 없다). 돌아가려면 /order")
+            if role == "trade":
+                closed = closed_reply(text)
+                if closed:  # LLM 을 부르지 않고 기록에도 남기지 않는다
+                    print("  " + closed)
+                    continue
+            if role not in sess:
+                sess[role] = session(base_url, model, key, role)
+            cfg, messages = sess[role]
+            before = len(messages)
+            try:
+                m = agent.turn(cfg, messages, text)
+            except KeyboardInterrupt:
+                raise
+            except Exception as e:  # LLM 서버 시간 초과, 연결 끊김: 이 요청만 실패로 두고 대화창은 유지한다
+                print(f"  LLM 호출 실패 ({type(e).__name__}: {e}). 다시 요청하거나 LLM 서버를 확인한다")
+                if messages and messages[-1]["role"] == "user":
+                    messages.pop()  # 답을 못 받은 요청은 기록에서 뺀다
+                continue
+            for r in tickets_in(messages[before:]):
+                print(ticket_text(r))
+            for line in basis_lines(messages[before:]):
+                print("  " + line)
+            print(f"  ({m['total_ms'] / 1000:.1f}초, 도구 {len(m['calls'])}회)")
+            if role == "builder" and wants_order(text):
+                print("  주문은 주문 창에서 요청한다: /order")
+    except (KeyboardInterrupt, EOFError):
+        print()
+    finally:
+        if w.on():
+            print("  " + w.stop())
+    return 0
+
+
+def selfcheck():
+    # 슬래시 명령 판정 (12/09 Mac 한글 입력)
+    for t in ("/help", "／help", "/ help", "∕help", "⁄ help", "/HELP"):
+        assert slash_command(t) == ("help", ""), t
+    assert slash_command("∕quote KTB10") == ("quote", "ktb10") and slash_command("/없는명령") == ("없는명령", "")
+    for t in ("help", "HELP", " help "):  # / 가 빠져 들어온 입력
+        assert slash_command(t) == ("help", ""), t
+    assert slash_command("watch on") == ("watch", "on") and slash_command("quote KTB10") == ("quote", "ktb10")
+    for t in ("1/2 계약 사줘", "도움말", "KTB3/KTB10 스프레드", "help me please", "status 알려줘", "KTB3 1계약 사줘"):
+        assert slash_command(t) is None, t
+    for t in ("나 이런 전략 만들고 싶어", "전략 하나 짜줘", "새 전략 만들래", "만들고 싶은 전략이 있어", "매매 규칙 만들어줘", "전략을 새로 만들자"):
+        assert wants_strategy(t), t
+    for t in ("검증된 전략 뭐 있어?", "ktb10_reversal 전략 신호 알려줘", "전략 백테스트 해줘", "KTB3 1계약 사줘", "내 전략 목록 보여줘"):
+        assert not wants_strategy(t), t
+    for t in ("KTB3 1계약 사줘", "10년물 팔아줘", "주문 넣어줘"):
+        assert wants_order(t), t
+    for t in ("어제 크게 오르면 오늘 매도하고 크게 내리면 매수", "손절은 50틱"):
+        assert not wants_order(t), t
+    # 12/06(일) 22:46 실제 미리보기 결과 (results/orders_20261206.jsonl)
+    k3 = next(c for c, v in core.SYMBOLS.items() if v.get("product") == "KTB3")
+    res = {"account": "모의", "ok": True, "problems": [], "ticket_id": "50d8d3bc", "expires_in_sec": 120,
+           "legs": [{"symbol": k3, "side": "buy", "qty": 1, "type": "limit", "price": 103.46, "name": "한국 3년 국채선물",
+                     "bid": 103.45, "ask": 103.46, "notional": 103460000.0, "currency": "KRW", "est_fee_krw": 3460}]}
+    t = ticket_text(res, datetime(2026, 12, 6, 22, 46))
+    assert "매수 1계약 지정가 103.46" in t and "103,460,000" in t and "정규장 시간" in t, t
+    assert "정규장 시간" not in ticket_text(res, datetime(2026, 12, 7, 10, 0))  # 월요일 장중
+    msgs = [{"role": "tool", "content": json.dumps(res)}, {"role": "tool", "content": '{"ok": true, "last": 1}'},
+            {"role": "assistant", "content": "x"}]
+    assert tickets_in(msgs) == [res]
+    sun, mon = datetime(2026, 12, 6, 22, 46), datetime(2026, 12, 7, 10, 0)
+    r = closed_reply("KTB3 1계약 사줘", sun)
+    assert r and "12/07(월) 09:00" in r, r
+    assert "12/07(월) 09:00" in closed_reply("ktb3 1계약 사줘", datetime(2026, 12, 7, 7, 0))  # 월요일 장 전
+    assert "12/08(화)" in closed_reply("KTB10 2계약 팔아줘", datetime(2026, 12, 7, 16, 0))  # 월요일 장 마감 뒤
+    for t in ("KTB3 1계약 사줘",):
+        assert closed_reply(t, mon) is None
+    for t in ("KTB3 103.40 이하면 1계약 사줘", "KTB3 시세 알려줘", "1계약 사줘", "KTB3 매도호가 얼마야"):
+        assert closed_reply(t, sun) is None, t
+    assert all(f"/{c}" in HELP for c in ("order", "strategy", "watch", "dashboard", "status", "exit"))
+    # 12/06 사용자 평가 사례
+    r = closed_reply("KTB10 1계약 매도 해줘", sun)
+    assert "KTB10 1계약 매도" in r and "이상이면 팔아줘" in r and "KTB3" not in r, r
+    for t in ("KTB10 1계약 매도 주문표만 미리 보여줘. 전송하지 마", "KTB10 1계약 매도 미리보기만"):
+        assert closed_reply(t, sun) is None, t
+    assert ticket_text(res, sun).startswith("[모의 주문 미리보기, 아직 전송 안 함]")
+
+    class W:  # 감시: on, off 외의 입력은 상태만 보여 주고 아무것도 켜거나 끄지 않는다
+        calls = []
+        start = lambda self: self.calls.append("start") or "started"  # noqa: E731
+        stop = lambda self: self.calls.append("stop") or "stopped"  # noqa: E731
+        on = lambda self: False  # noqa: E731
+    w = W()
+    for a in ("", "상태", "status", "of", "켜", "onn"):
+        assert "켜기 /watch on" in watch_command(w, a) and not w.calls, a
+    assert watch_command(w, "of").startswith("'of' 는 모르는 입력")
+    assert watch_command(w, "on") == "started" and watch_command(w, "off") == "stopped" and w.calls == ["start", "stop"]
+
+    k10 = next(c for c, v in core.SYMBOLS.items() if v.get("product") == "KTB10")
+    acct = {"market": "domestic", "currency": "KRW", "biz_dt": "20261204", "예탁자산총액": 100000000.0, "주문가능총액": 99000000.0,
+            "basis": "x"}
+    msgs = [{"role": "tool", "content": json.dumps(acct, ensure_ascii=False)},
+            {"role": "tool", "content": json.dumps([{"symbol": k10, "last": 108.83, "bid": 108.82, "ask": 108.83}])}]
+    b = basis_lines(msgs, sun)
+    assert "12/04(금) 기준" in b[0] and "100,000,000원" in b[0] and "99,000,000원" in b[0] and "휴장일" in b[0], b
+    hrs = core.SYMBOLS[k10]["hours"]
+    assert "장 닫힘" in b[1] and hrs in b[1], b
+    assert len(basis_lines(msgs, mon)) == 1  # 장중에는 시세 기준 줄을 붙이지 않는다
+    return "chat selfcheck 통과"

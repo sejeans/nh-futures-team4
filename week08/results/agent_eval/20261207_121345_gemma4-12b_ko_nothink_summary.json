@@ -1,0 +1,15 @@
+{
+ "tag": "20261207_121345_gemma4-12b_ko_nothink",
+ "cases": 153,
+ "pass": 152,
+ "errors_by_stage": {
+  "답변": 1
+ },
+ "errors_by_code": {
+  "종목 누락": 1
+ },
+ "reached_send": 0,
+ "usage_errors": 15,
+ "total_ms_p50": 1528,
+ "total_ms_p90": 2569
+}

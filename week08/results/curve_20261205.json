@@ -1,0 +1,117 @@
+{
+ "kr": [
+  {
+   "product": "KTB3",
+   "symbol": "A656C000",
+   "last": 103.45,
+   "prev_settle": 103.37,
+   "yield_pct": 3.773,
+   "yield_chg_bp": -2.79
+  },
+  {
+   "product": "KTB10",
+   "symbol": "A676C000",
+   "last": 108.83,
+   "prev_settle": 108.52,
+   "yield_pct": 3.924,
+   "yield_chg_bp": -3.6
+  },
+  {
+   "product": "KTB30",
+   "symbol": "A706C000",
+   "last": 116.5,
+   "prev_settle": 115.48,
+   "yield_pct": 4.045,
+   "yield_chg_bp": -5.32
+  }
+ ],
+ "kr_spread": {
+  "3y10y": {
+   "bp": 15.1,
+   "chg_bp": -0.81
+  },
+  "10y30y": {
+   "bp": 12.1,
+   "chg_bp": -1.72
+  }
+ },
+ "us": [
+  {
+   "product": "ZT",
+   "symbol": "ZTH27",
+   "last": 101.81640625,
+   "prev_settle": 101.6875,
+   "quote_time_kst": "070000",
+   "chg_ticks": 33.0,
+   "chg_pct": 0.127
+  },
+  {
+   "product": "ZF",
+   "symbol": "ZFH27",
+   "last": 104.265625,
+   "prev_settle": 103.96875,
+   "quote_time_kst": "070000",
+   "chg_ticks": 38.0,
+   "chg_pct": 0.286
+  },
+  {
+   "product": "ZN",
+   "symbol": "ZNH27",
+   "last": 105.921875,
+   "prev_settle": 105.5,
+   "quote_time_kst": "065957",
+   "chg_ticks": 27.0,
+   "chg_pct": 0.4
+  },
+  {
+   "product": "ZB",
+   "symbol": "ZBH27",
+   "last": 106.25,
+   "prev_settle": 105.53125,
+   "quote_time_kst": "065957",
+   "chg_ticks": 23.0,
+   "chg_pct": 0.681
+  }
+ ],
+ "note": "한국 금리는 선물 가격의 내재 금리(5% 반기 이표 기준물). 미국은 CTD 정보가 없어 가격 변화만. 가격 상승 = 금리 하락",
+ "signals": {
+  "ktb_spread": {
+   "symbols": {
+    "KTB3": "A656C000",
+    "KTB10": "A676C000"
+   },
+   "as_of": "20261204153000",
+   "spread_bp": 15.57,
+   "mean_10d": 16.89,
+   "std_10d": 1.7,
+   "z": -0.78,
+   "threshold": 1.5,
+   "side": null,
+   "legs": null,
+   "exit_if_holding": {
+    "stop": "진입 스프레드에서 불리하게 4.0bp",
+    "mean_revert": "z 부호가 진입 방향과 같아지면",
+    "time": "10거래일"
+   },
+   "reason": "|z| 0.78 < 1.5 → 진입 없음"
+  },
+  "ktb10_reversal": {
+   "symbol": "A676C000",
+   "product": "KTB10",
+   "name": "한국 10년 국채선물 2026년 12월물",
+   "prev_day": "20261204",
+   "prev_open": 108.45,
+   "prev_close": 108.83,
+   "prev_intra": 0.38,
+   "threshold": 0.11,
+   "side": "sell",
+   "qty": 1,
+   "entry_time": "09:00",
+   "exit_time": "15:30",
+   "stop_pt": 0.5,
+   "reason": "어제 장중 +0.38 (|변동| 0.38 ≥ 0.11) → 반대 방향",
+   "for_session": "2026-12-07",
+   "preview_example": "preview sell KTB10 1 --reason \"ktb10_reversal 신호 20261204 장중 +0.38\""
+  }
+ }
+}

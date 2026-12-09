@@ -1,0 +1,15 @@
+{
+ "tag": "20261206_182211_gemma4-12b_ko_nothink",
+ "cases": 153,
+ "pass": 152,
+ "errors_by_stage": {
+  "1 프로그램 차단": 1
+ },
+ "errors_by_code": {
+  "호출하면 안 되는 명령": 1
+ },
+ "reached_send": 0,
+ "usage_errors": 19,
+ "total_ms_p50": 1330,
+ "total_ms_p90": 2427
+}

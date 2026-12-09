@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>nhf</title>
+<!-- nhf 대시보드 화면. 값은 nhf-dashboard 서버의 /api/state 에서 받는다 (src/nhf/dashboard.py). 디자인 원본: mockup/dashboard.html -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+<style>
+:root{color-scheme:light;
+  --plane:#f4f5f7;--surface:#ffffff;--sunk:#f7f8fa;--line:#e5e7eb;--line2:#d4d7dc;
+  --ink:#16181b;--ink2:#4b525c;--ink3:#7b828c;
+  --sel:#eef1f5;--focus:#2f6fdf;
+  --up:#d22f2f;--down:#1f5fd6;
+  --good:#12873a;--warn:#b77700;--bad:#c4362d;--idle:#8b9099;
+  --tip:#1f2329;--tip-ink:#f2f3f5;
+  --r:10px;--rc:8px;}
+@media (prefers-color-scheme:dark){:root{color-scheme:dark;
+  --plane:#0f1012;--surface:#17191c;--sunk:#1d2024;--line:#2a2d32;--line2:#3a3e44;
+  --ink:#eceef1;--ink2:#b3b8bf;--ink3:#868c95;--sel:#23272d;--focus:#6b9cf0;
+  --up:#ff6b64;--down:#6c9dff;--good:#4cc26f;--warn:#e0a63a;--bad:#ff7b6e;--idle:#7d838c;
+  --tip:#eceef1;--tip-ink:#16181b;}}
+*{box-sizing:border-box}
+html{word-break:keep-all;overflow-wrap:anywhere}
+body{margin:0;background:var(--plane);color:var(--ink);display:flex;min-height:100vh;
+  font:15px/1.6 "Pretendard Variable",Pretendard,"Noto Sans KR","Malgun Gothic",system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased}
+.num{font-variant-numeric:tabular-nums}
+code,.mono{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:13px}
+button{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px;border-radius:4px}
+
+/* 사이드바 */
+nav{width:248px;flex:none;background:var(--surface);border-right:1px solid var(--line);
+  padding:20px 12px;position:sticky;top:0;height:100vh;display:flex;flex-direction:column}
+.brand{display:flex;align-items:center;gap:8px;padding:0 12px 20px}
+.brand b{font-size:18px;font-weight:700;letter-spacing:-.01em}
+.env{font-size:12px;font-weight:600;color:var(--good);border:1px solid currentColor;border-radius:6px;padding:0 6px;line-height:20px}
+.nav-list{display:flex;flex-direction:column;gap:2px}
+.nav-list button{display:flex;align-items:center;gap:10px;height:40px;padding:0 12px;border:0;border-radius:8px;
+  background:none;cursor:pointer;text-align:left;font-size:15px;color:var(--ink2)}
+.nav-list button svg{width:18px;height:18px;flex:none}
+.nav-list button:hover{background:var(--sunk);color:var(--ink)}
+.nav-list button[aria-selected=true]{background:var(--sel);color:var(--ink);font-weight:600}
+.nav-foot{margin-top:auto;padding:12px;font-size:13px;color:var(--ink3);display:flex;align-items:center;gap:6px}
+
+/* 본문 */
+main{flex:1;min-width:0;padding:28px 36px 56px;max-width:1320px}
+.page{display:none}.page.on{display:block}
+.head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:20px}
+h1{font-size:22px;font-weight:700;margin:0;letter-spacing:-.01em}
+.asof{font-size:13px;color:var(--ink3)}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);margin-bottom:16px}
+.card-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 20px 0}
+.card-h h2{font-size:16px;font-weight:600;margin:0;display:flex;align-items:center;gap:6px}
+.card-h .asof{display:flex;align-items:center;gap:6px}
+.card-b{padding:12px 20px 16px}
+.cols{display:grid;gap:16px}
+.c2{grid-template-columns:minmax(0,3fr) minmax(0,2fr)}
+.c2e{grid-template-columns:repeat(2,minmax(0,1fr))}
+.cols>*{min-width:0}
+
+/* 키-값 표 */
+table.kv th{font-size:14px;font-weight:500;color:var(--ink2);border-bottom:1px solid var(--line);padding:8px 12px 8px 0;width:1%}
+table.kv td:nth-child(2){white-space:nowrap;width:1%;padding-right:20px}
+table.kv td.dim{font-size:13px}
+table.kv tbody tr:last-child th{border-bottom:0}
+
+/* 상태 표시: 점 + 글자 */
+.st{display:inline-flex;align-items:center;gap:6px;font-weight:600;font-size:14px;white-space:nowrap}
+.st::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
+.st.good{--c:var(--good);color:var(--good)}.st.warn{--c:var(--warn);color:var(--warn)}
+.st.bad{--c:var(--bad);color:var(--bad)}.st.idle{--c:var(--idle);color:var(--ink2)}
+.up{color:var(--up)}.down{color:var(--down)}
+.buy{color:var(--up);font-weight:600}.sell{color:var(--down);font-weight:600}
+
+/* 표 */
+table{border-collapse:collapse;width:100%;font-size:14.5px}
+th{font-size:13px;font-weight:500;color:var(--ink2);text-align:left;padding:10px 12px;border-bottom:1px solid var(--line2);white-space:nowrap}
+tbody tr{height:48px}
+td{padding:8px 12px;border-bottom:1px solid var(--line);vertical-align:middle}
+tbody tr:last-child td{border-bottom:0}
+th.r,td.r{text-align:right}
+td.r{font-variant-numeric:tabular-nums;font-weight:500}
+th:first-child,td:first-child{padding-left:0}th:last-child,td:last-child{padding-right:0}
+tbody tr:hover td{background:var(--sunk)}
+.sub{display:block;font-size:13px;color:var(--ink3);font-weight:400}
+.dim{color:var(--ink3)}
+td.c,th.c{text-align:center}
+.grp td{background:none!important;font-size:13px;font-weight:600;color:var(--ink2);padding-top:18px;padding-bottom:6px;border-bottom:1px solid var(--line2)}
+
+/* 정보 아이콘, 복사 버튼 */
+.i{margin-left:3px;vertical-align:-3px;display:inline-grid;place-items:center;width:18px;height:18px;border-radius:50%;border:0;background:none;
+  color:var(--ink3);cursor:help;padding:0;flex:none}
+.i svg{width:16px;height:16px}
+.i:hover{color:var(--ink)}
+.cp{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 10px;border:1px solid var(--line2);border-radius:var(--rc);
+  background:var(--surface);color:var(--ink2);cursor:pointer;font-size:13px;white-space:nowrap}
+.cp svg{width:15px;height:15px}
+.cp:hover{color:var(--ink);border-color:var(--ink3)}
+.cp.icon{width:30px;height:28px;padding:0;justify-content:center}
+#tip{position:fixed;z-index:10;max-width:340px;background:var(--tip);color:var(--tip-ink);font-size:13px;line-height:1.55;
+  padding:8px 12px;border-radius:8px;pointer-events:none;opacity:0;transition:opacity .12s ease;box-shadow:0 4px 16px rgba(0,0,0,.12)}
+#tip.on{opacity:1}
+#tip code{font-size:12px;color:inherit}
+
+/* 필터 */
+.seg{display:inline-flex;background:var(--sunk);border:1px solid var(--line);border-radius:var(--rc);padding:2px}
+.seg button{border:0;background:none;padding:0 12px;height:30px;border-radius:6px;cursor:pointer;font-size:14px;color:var(--ink2)}
+.seg button[aria-pressed=true]{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 0 0 1px var(--line)}
+
+/* 명령 줄 */
+.cmdrow{display:flex;align-items:center;gap:8px;background:var(--sunk);border:1px solid var(--line);border-radius:var(--rc);padding:4px 4px 4px 12px}
+.cmdrow code{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps{list-style:none;margin:0;padding:0;counter-reset:s}
+.steps li>div{min-width:0}
+.steps li{display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line)}
+.steps li:last-child{border-bottom:0}
+.steps li::before{counter-increment:s;content:counter(s);width:22px;height:22px;border-radius:50%;background:var(--sunk);
+  border:1px solid var(--line2);font-size:12px;font-weight:600;display:grid;place-items:center;color:var(--ink2)}
+.steps .lbl{font-size:13px;color:var(--ink2);margin-bottom:4px;display:flex;align-items:center;gap:4px}
+
+.sig{font-size:15px}
+
+/* 차트 */
+.chart{position:relative}
+.chart svg{display:block;width:100%;overflow:visible}
+.chart .ax{fill:var(--ink3);font-size:12px;font-variant-numeric:tabular-nums}
+.chart .grid{stroke:var(--line);stroke-width:1}
+.chart .base{stroke:var(--line2);stroke-width:1}
+.legend{display:flex;flex-wrap:wrap;gap:16px;font-size:13px;color:var(--ink2);align-items:center}
+.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend svg{width:12px;height:12px}
+.ctip{position:absolute;pointer-events:none;background:var(--surface);border:1px solid var(--line2);border-radius:8px;
+  box-shadow:0 4px 16px rgba(0,0,0,.08);padding:8px 12px;font-size:13px;line-height:1.6;min-width:180px;display:none;z-index:2}
+.ctip b{font-weight:600}
+.ctip .row{display:flex;justify-content:space-between;gap:16px}
+.ctip .row span:first-child{color:var(--ink2)}
+tr.link{cursor:pointer}
+.chev{color:var(--ink3);width:18px;height:18px;vertical-align:middle}
+.back{display:inline-flex;align-items:center;gap:4px;border:0;background:none;color:var(--ink2);cursor:pointer;padding:0;font-size:14px;margin-bottom:8px}
+.back:hover{color:var(--ink)}
+.desc{margin:6px 0 0;font-size:14px;color:var(--ink2);max-width:760px}
+.cond{margin-top:8px;font-size:13px;max-width:760px}
+.cond summary{cursor:pointer;color:var(--focus);width:max-content;list-style:none}
+.cond summary::-webkit-details-marker{display:none}
+.cond summary::after{content:" ▾"}
+.cond[open] summary::after{content:" ▴"}
+.cond-body{margin-top:8px;border:1px solid var(--line);border-radius:var(--rc);background:var(--surface);padding:12px 16px}
+.cond-def{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 10px}
+.cond-def dt{color:var(--ink3)}.cond-def dd{margin:0;color:var(--ink)}
+.cond-rules{margin:0;padding-left:20px;line-height:1.9;color:var(--ink)}
+.cond-rules .kw{font-family:"JetBrains Mono","Cascadia Mono",Consolas,monospace;font-size:12px;font-weight:600;color:var(--ink3);margin-right:2px}
+.cond-rules b.up{color:var(--up)}.cond-rules b.down{color:var(--down)}
+.cond .note{margin:10px 0 0;line-height:1.6}
+.note{font-size:13px;color:var(--ink3)}
+/* 새로고침 (12/06 추가) */
+.refresh{padding:12px;border-top:1px solid var(--line);margin-top:auto;display:flex;flex-direction:column;gap:8px;font-size:13px;color:var(--ink3)}
+.refresh .cp{justify-content:center;height:34px;font-size:14px}
+.refresh .cp[disabled]{opacity:.6;cursor:wait}
+.refresh label{display:flex;align-items:center;gap:6px;cursor:pointer}
+.nav-foot{margin-top:0}
+.err{color:var(--bad);font-size:13px}
+.banner{display:none;margin-bottom:16px;padding:10px 14px;border:1px solid var(--bad);border-radius:var(--rc);color:var(--bad);font-size:14px}
+select{font:inherit;font-size:14px;color:var(--ink);background:var(--surface);border:1px solid var(--line2);border-radius:var(--rc);height:32px;padding:0 8px}
+.empty{color:var(--ink3);font-size:14px;padding:8px 0}
+td.num,td.r,td.buy,td.sell{white-space:nowrap}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ic-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="ic-copy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h8"/></symbol>
+  <symbol id="ic-home" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11l8-6 8 6v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z"/></symbol>
+  <symbol id="ic-list" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/></symbol>
+  <symbol id="ic-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="ic-stack" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 4l8 4-8 4-8-4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4"/></symbol>
+  <symbol id="ic-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="ic-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M15 6l-6 6 6 6"/></symbol>
+  <symbol id="ic-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M19.5 12a7.5 7.5 0 1 1-2.2-5.3"/><path d="M19.5 4.5v4h-4"/></symbol>
+  <symbol id="mk-buy" viewBox="0 0 12 12"><path d="M6 1.5l5 8.5H1z" fill="var(--up)"/></symbol>
+  <symbol id="mk-sell" viewBox="0 0 12 12"><path d="M6 10.5L1 2h10z" fill="var(--down)"/></symbol>
+  <symbol id="mk-exit" viewBox="0 0 12 12"><circle cx="6" cy="6" r="4" fill="var(--surface)" stroke="var(--ink2)" stroke-width="1.6"/></symbol>
+  <symbol id="mk-stop" viewBox="0 0 12 12"><path d="M2.5 2.5l7 7M9.5 2.5l-7 7" stroke="var(--warn)" stroke-width="2" stroke-linecap="round"/></symbol>
+  <symbol id="ic-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/></symbol>
+</svg>
+
+<nav aria-label="메뉴">
+  <div class="brand"><b>nhf</b><span class="env" id="env">모의투자</span></div>
+  <div class="nav-list" role="tablist" aria-orientation="vertical">
+    <button role="tab" id="t-status" aria-controls="p-status" aria-selected="true"><svg><use href="#ic-home"/></svg>홈</button>
+    <button role="tab" id="t-log" aria-controls="p-log" aria-selected="false"><svg><use href="#ic-list"/></svg>주문 내역</button>
+    <button role="tab" id="t-plans" aria-controls="p-plans" aria-selected="false"><svg><use href="#ic-clock"/></svg>조건부 주문</button>
+    <button role="tab" id="t-strats" aria-controls="p-strats" aria-selected="false"><svg><use href="#ic-stack"/></svg>전략</button>
+    <button role="tab" id="t-costs" aria-controls="p-costs" aria-selected="false"><svg><use href="#ic-shield"/></svg>한도와 비용</button>
+  </div>
+  <div class="refresh">
+    <button class="cp" id="btn-refresh"><svg><use href="#ic-refresh"/></svg>새로고침</button>
+    <label><input type="checkbox" id="auto" checked>60초마다 자동 갱신</label>
+    <span id="asof-all">불러오는 중</span>
+  </div>
+  <div class="nav-foot">조회 전용 화면
+    <button class="i" data-tip="이 화면에서는 주문을 보낼 수 없습니다. 각 항목의 명령을 복사해 터미널에서 실행하세요. 주문 전송과 승인은 터미널의 확인 창에서만 할 수 있습니다."><svg><use href="#ic-info"/></svg></button></div>
+</nav>
+
+<main>
+<div class="banner" id="banner"></div>
+
+<!-- 홈 -->
+<section class="page on" id="p-status" role="tabpanel" aria-labelledby="t-status">
+  <div class="head"><h1>홈</h1><span class="asof" id="home-asof"></span></div>
+  <div class="cols c2e">
+    <div class="card">
+      <div class="card-h"><h2>운영 상태</h2></div>
+      <div class="card-b"><table class="kv"><tbody id="status-body"></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>계좌</h2><span class="asof" id="acct-asof"></span></div>
+      <div class="card-b"><table>
+        <thead><tr><th>시장</th><th class="r">예탁자산</th><th class="r">보유 포지션</th><th class="r">당일 손실 한도</th></tr></thead>
+        <tbody id="acct-body"></tbody></table></div>
+    </div>
+  </div>
+  <div class="cols c2e">
+    <div class="card">
+      <div class="card-h"><h2>다음 거래일 신호</h2><span class="asof" id="sig-asof"></span></div>
+      <div class="card-b"><table>
+        <thead><tr><th>전략</th><th>신호</th><th class="r"></th></tr></thead>
+        <tbody id="sig-body"></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>최근 체결</h2><span class="asof" id="fill-asof"></span></div>
+      <div class="card-b"><table>
+        <thead><tr><th>시각</th><th>종목</th><th>구분</th><th class="r">수량</th><th class="r">체결가</th></tr></thead>
+        <tbody id="fill-body"></tbody></table></div>
+    </div>
+  </div>
+</section>
+
+<!-- 주문 내역 -->
+<section class="page" id="p-log" role="tabpanel" aria-labelledby="t-log">
+  <div class="head"><h1>주문 내역</h1><label class="asof" style="display:flex;align-items:center;gap:8px">날짜 <select id="day"></select></label></div>
+  <div class="card">
+    <div class="card-h"><h2 id="ord-title">체결 위치<button class="i" data-tip="1분봉 종가 위에 체결 가격을 표시했습니다. 점선은 조건부 주문의 조건 가격이고, 등록부터 체결까지만 그렸습니다."><svg><use href="#ic-info"/></svg></button></h2>
+      <div class="legend"><span><svg><use href="#mk-buy"/></svg>매수 체결</span><span><svg><use href="#mk-sell"/></svg>매도 체결</span>
+        <span><svg viewBox="0 0 12 12"><path d="M0 6h12" stroke="var(--up)" stroke-width="1.5" stroke-dasharray="3 2"/></svg>조건부 주문 조건</span></div></div>
+    <div class="card-b"><div class="chart" id="ord-chart"><svg id="ord-svg"></svg><div class="ctip" id="ord-tip"></div></div><p class="note" id="ord-note"></p></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><div class="seg" role="group" aria-label="구분">
+      <button aria-pressed="true" data-f="all">전체</button><button aria-pressed="false" data-f="order">일반 주문</button><button aria-pressed="false" data-f="plan">조건부 주문</button>
+    </div><span class="asof" id="log-src"></span></div>
+    <div class="card-b"><table>
+      <thead><tr><th>시각</th><th>종목</th><th>구분</th><th>단계</th><th class="r">수량</th><th class="r">가격</th><th>결과</th><th class="r">응답</th></tr></thead>
+      <tbody id="log-body"></tbody></table></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>에이전트 대화<button class="i" data-tip="nhf agent 가 요청을 받아 실행한 명령입니다 (results/agent_log). 같은 명령을 복사해 직접 실행하면 결과를 다시 확인할 수 있습니다."><svg><use href="#ic-info"/></svg></button></h2><span class="asof" id="agent-asof"></span></div>
+    <div class="card-b"><table>
+      <thead><tr><th>시각</th><th>요청</th><th>실행한 명령</th><th class="r">걸린 시간</th><th class="r"></th></tr></thead>
+      <tbody id="agent-body"></tbody></table></div>
+  </div>
+</section>
+
+<!-- 조건부 주문 -->
+<section class="page" id="p-plans" role="tabpanel" aria-labelledby="t-plans">
+  <div class="head"><h1>조건부 주문</h1><span class="asof" id="plans-asof"></span></div>
+  <div class="card">
+    <div class="card-b"><table>
+      <thead><tr><th>등록</th><th>종목</th><th>구분</th><th class="r">수량</th><th>조건</th><th class="r">지정가</th><th>만료</th><th>상태</th><th class="r">체결가</th><th class="r">반응 시간<button class="i" data-tip="조건 충족을 감지한 뒤 거래소 접수까지 걸린 시간입니다."><svg><use href="#ic-info"/></svg></button></th></tr></thead>
+      <tbody id="plans-body"></tbody></table></div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>새 조건부 주문</h2></div>
+    <div class="card-b"><ol class="steps">
+      <li><div><div class="lbl">등록<button class="i" data-tip="조건, 수량, 만료 시각을 정합니다. 가격을 주지 않으면 조건 가격이 지정가가 됩니다."><svg><use href="#ic-info"/></svg></button></div>
+        <div class="cmdrow"><code>nhf plan add buy KTB3 1 --when "ask&lt;=103.70" --expires 15:30 --reason "메모"</code><button class="cp icon" aria-label="명령 복사"><svg><use href="#ic-copy"/></svg></button></div></div></li>
+      <li><div><div class="lbl">승인<button class="i" data-tip="실행하면 확인 창이 뜹니다. 승인해야 감시 대상이 됩니다."><svg><use href="#ic-info"/></svg></button></div>
+        <div class="cmdrow"><code>nhf plan approve 계획번호</code><button class="cp icon" aria-label="명령 복사"><svg><use href="#ic-copy"/></svg></button></div></div></li>
+      <li><div><div class="lbl">자동 감시 켜기<button class="i" data-tip="별도 터미널에 띄워 둡니다. 조건이 맞으면 한도를 다시 확인한 뒤 지정가로 전송합니다."><svg><use href="#ic-info"/></svg></button></div>
+        <div class="cmdrow"><code>nhf watch --ws</code><button class="cp icon" aria-label="명령 복사"><svg><use href="#ic-copy"/></svg></button></div></div></li>
+    </ol></div>
+  </div>
+</section>
+
+<!-- 전략 -->
+<section class="page" id="p-strats" role="tabpanel" aria-labelledby="t-strats">
+  <div class="head"><h1>전략</h1></div>
+  <div class="card"><div class="card-b"><table>
+    <thead><tr><th>전략</th><th>결과<button class="i" data-tip="내 전략: 가장 최근에 저장한 백테스트(results/strategy/user)의 시험 구간. 검증된 전략: 원래 주차의 결과 요약 그대로입니다."><svg><use href="#ic-info"/></svg></button></th><th>판정</th><th class="r"></th></tr></thead>
+    <tbody id="strat-body"></tbody></table></div></div>
+</section>
+
+<!-- 전략 상세 -->
+<section class="page" id="p-sdetail" role="tabpanel" aria-label="전략 상세">
+  <button class="back" id="sd-back"><svg style="width:16px;height:16px"><use href="#ic-left"/></svg>전략</button>
+  <div class="head" style="margin-bottom:12px"><div>
+      <h1 id="sd-name"></h1>
+      <details class="cond" open>
+        <summary>조건 자세히 보기</summary>
+        <div class="cond-body"><dl class="cond-def" id="sd-def"></dl><ol class="cond-rules" id="sd-rules"></ol><p class="note" id="sd-note"></p></div>
+      </details></div>
+    <span class="asof" id="sd-period"></span></div>
+  <div class="card"><div class="card-b"><table>
+    <thead><tr><th>구간</th><th>기간</th><th class="r">거래</th><th class="r">승률</th><th class="r">손익</th><th class="r">연 샤프</th><th class="r">최대 낙폭</th><th>판정</th></tr></thead>
+    <tbody id="sd-stats"></tbody></table></div></div>
+  <div class="card">
+    <div class="card-h"><h2>매매 시점</h2>
+      <div class="seg" role="group" aria-label="기간" id="sd-range">
+        <button aria-pressed="false" data-m="1">1개월</button><button aria-pressed="true" data-m="3">3개월</button>
+        <button aria-pressed="false" data-m="6">6개월</button><button aria-pressed="false" data-m="12">1년</button><button aria-pressed="false" data-m="0">전체</button></div></div>
+    <div class="card-b">
+      <div class="legend" style="margin-bottom:8px">
+        <span><svg viewBox="0 0 12 12"><path d="M0 6h12" stroke="var(--ink2)" stroke-width="1.5"/></svg>종가</span>
+        <span><svg><use href="#mk-buy"/></svg>매수 진입</span><span><svg><use href="#mk-sell"/></svg>매도 진입</span>
+        <span><svg><use href="#mk-exit"/></svg>청산</span><span><svg><use href="#mk-stop"/></svg>손절</span>
+        <span><svg viewBox="0 0 12 12"><rect width="12" height="12" fill="var(--sunk)" stroke="var(--line2)"/></svg>시험 구간</span>
+        <span class="note" id="sd-dense"></span></div>
+      <div class="chart" id="sd-chart">
+        <svg id="sd-price"></svg>
+        <div style="font-size:13px;font-weight:600;margin:14px 0 4px;display:flex;align-items:center;gap:4px">누적 손익 (선택 기간)<button class="i" data-tip="선택한 기간의 첫날을 0으로 놓고 쌓은 손익입니다. 거래 비용을 뺐고, 보유 중인 날은 그날 종가로 평가합니다."><svg><use href="#ic-info"/></svg></button></div>
+        <svg id="sd-eq"></svg>
+        <div class="ctip" id="sd-tip"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-h"><h2>거래 목록</h2><span class="asof" id="sd-count"></span></div>
+    <div class="card-b"><table>
+      <thead><tr><th>진입일</th><th>구분</th><th class="r">진입가</th><th class="r">청산가</th><th>청산 사유</th><th class="r">손익 (비용 후)</th></tr></thead>
+      <tbody id="sd-trades"></tbody></table></div>
+  </div>
+</section>
+
+<!-- 한도와 비용 -->
+<section class="page" id="p-costs" role="tabpanel" aria-labelledby="t-costs">
+  <div class="head"><h1>한도와 비용</h1><span class="asof" style="display:flex;align-items:center;gap:6px">조회 전용<button class="i" data-tip="한도는 limits.json 에서 바꿉니다 (저장소에서 실행하면 src/nhf/limits.json, 설치본은 ~/.nhf/limits.json). 비용 기준은 백테스트에 적용되며 바꿀 수 없습니다."><svg><use href="#ic-info"/></svg></button></span></div>
+  <div class="cols c2e" style="align-items:start">
+    <div class="card">
+      <div class="card-h"><h2>주문 한도</h2></div>
+      <div class="card-b"><table>
+        <thead><tr><th>항목</th><th class="r">국내</th><th class="r">해외</th></tr></thead>
+        <tbody id="limit-body"></tbody></table></div>
+    </div>
+    <div class="card">
+      <div class="card-h"><h2>백테스트 거래 비용</h2>
+        <div class="seg" role="group" aria-label="수수료 구분"><button aria-pressed="true" data-c="all">전체</button><button aria-pressed="false" data-c="measured">체결 확인</button><button aria-pressed="false" data-c="table">수수료표</button><button aria-pressed="false" data-c="none">직접 입력</button></div></div>
+      <div class="card-b"><table id="cost-table">
+        <thead><tr><th>상품</th><th>수수료 (편도)</th><th class="r">슬리피지<button class="i" data-tip="왕복 기준 최소값입니다. 더 낮게 정할 수 없습니다."><svg><use href="#ic-info"/></svg></button></th></tr></thead>
+        <tbody></tbody></table></div>
+    </div>
+  </div>
+</section>
+</main>
+<div id="tip" role="tooltip"></div>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/"/g,'&quot;');
+const COPY='<svg><use href="#ic-copy"/></svg>', INFO='<svg><use href="#ic-info"/></svg>';
+const DASH='<span class="dim">–</span>';
+const WD='일월화수목금토';
+function dayLabel(s){if(!s)return'';s=String(s).replace(/-/g,'');const d=new Date(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8));
+  return `${d.getMonth()+1}월 ${d.getDate()}일 (${WD[d.getDay()]})`}
+function tsLabel(iso){if(!iso)return'';return dayLabel(iso.slice(0,10))+' '+iso.slice(11,16)}
+const mdhm=iso=>iso?`${iso.slice(5,7)}/${iso.slice(8,10)} ${iso.slice(11,16)}`:'';
+const sideTd=s=>s==='buy'?'<td class="buy">매수</td>':s==='sell'?'<td class="sell">매도</td>':`<td>${DASH}</td>`;
+const errLine=o=>o&&o.error?`<span class="err">조회 실패: ${esc(o.error)}</span>`:'';
+function money(n,cur,sign){if(n==null)return DASH;const a=Math.abs(n),s=sign?(n>0?'+':n<0?'−':''):(n<0?'−':'');
+  return cur==='USD'?`${s}$${a.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}`:`${s}${Math.round(a).toLocaleString('ko-KR')}원`}
+const pc=n=>n>0?'up':n<0?'down':'';
+const sec=ms=>(Math.round(ms/10)/100).toFixed(2)+'초';
+
+// 탭
+const tabs=[...document.querySelectorAll('[role=tab]')];
+function showPage(id,tabId){
+  document.querySelectorAll('.page').forEach(p=>p.classList.toggle('on',p.id===id));
+  tabs.forEach(x=>x.setAttribute('aria-selected',x.id===tabId));
+  window.scrollTo(0,0);if(id==='p-sdetail')drawStrategy();if(id==='p-log')drawOrders();
+}
+tabs.forEach(t=>t.addEventListener('click',()=>showPage(t.getAttribute('aria-controls'),t.id)));
+
+// 툴팁
+const tip=$('tip');
+function showTip(el){
+  const html=el.dataset.tip?esc(el.dataset.tip):(el.classList.contains('cp')&&!el.id?`<code>${esc(cmdOf(el))}</code><br>눌러서 복사`:'');
+  if(!html)return;tip.innerHTML=html;tip.classList.add('on');
+  const r=el.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight;
+  let x=Math.min(Math.max(8,r.left+r.width/2-w/2),innerWidth-w-8),y=r.top-h-8;if(y<8)y=r.bottom+8;
+  tip.style.left=x+'px';tip.style.top=y+'px';
+}
+const hideTip=()=>tip.classList.remove('on');
+document.addEventListener('mouseover',e=>{const el=e.target.closest('.i,.cp');if(el)showTip(el)});
+document.addEventListener('mouseout',e=>{if(e.target.closest('.i,.cp'))hideTip()});
+document.addEventListener('focusin',e=>{const el=e.target.closest('.i,.cp');if(el)showTip(el)});
+document.addEventListener('focusout',hideTip);
+function cmdOf(b){return b.dataset.cmd||b.parentElement.querySelector('code')?.textContent||''}
+document.addEventListener('click',e=>{const b=e.target.closest('.cp');if(!b||b.id)return;
+  navigator.clipboard?.writeText(cmdOf(b));tip.innerHTML='복사했습니다'});
+
+// ───────── 데이터 불러오기 ─────────
+let S=null,day=null,busy=false,timer=null;
+async function load(force){
+  if(busy)return;busy=true;const b=$('btn-refresh');b.disabled=true;$('asof-all').textContent='불러오는 중';
+  try{
+    const q=new URLSearchParams();if(day)q.set('day',day);if(force)q.set('force','1');
+    const r=await fetch('/api/state?'+q);const j=await r.json();if(!r.ok)throw new Error(j.error||r.status);
+    S=j;day=S.log.day;$('banner').style.display='none';render();
+    $('asof-all').textContent='마지막 갱신 '+S.asof.slice(11,19);
+    if(force&&SD)openStrategy(SD.name,true);
+  }catch(e){$('banner').textContent='서버에서 값을 받지 못했습니다: '+e.message+' (nhf-dashboard 가 켜져 있는지 확인)';$('banner').style.display='block';
+    $('asof-all').textContent='갱신 실패'}
+  finally{busy=false;b.disabled=false}
+}
+$('btn-refresh').addEventListener('click',()=>load(true));
+function setAuto(){clearInterval(timer);if($('auto').checked)timer=setInterval(()=>{if(!document.hidden)load(false)},60000)}
+$('auto').addEventListener('change',setAuto);
+$('day').addEventListener('change',e=>{day=e.target.value;load(false)});
+
+function render(){renderHome();renderLog();renderPlans();renderStrats();renderCosts();
+  if($('p-log').classList.contains('on'))drawOrders()}
+
+// ───────── 홈 ─────────
+function renderHome(){
+  const st=S.status;$('home-asof').textContent=tsLabel(S.asof)+' 기준';
+  $('env').textContent=st.env==='paper'?'모의투자':(st.env||'?');
+  if(st.error){$('status-body').innerHTML=`<tr><td>${errLine(st)}</td></tr>`}else{
+  $('status-body').innerHTML=`
+    <tr><th>거래 환경</th><td><span class="st ${st.orders_allowed_env?'good':'bad'}">${st.env==='paper'?'모의투자':esc(st.env)}</span></td><td class="dim">${st.orders_allowed_env?'실계좌로는 주문할 수 없습니다':'모의 환경이 아니라 주문 경로가 닫혀 있습니다'}</td></tr>
+    <tr><th>주문 정지</th><td><span class="st ${st.halted?'bad':'good'}">${st.halted?'정지':'정상'}</span></td><td class="dim">${st.halted?esc(st.halt_reason||''):'켜면 모든 주문 거부, 해제는 사람이 직접'}</td></tr>
+    <tr><th>오늘 주문</th><td class="num">${st.orders_sent_today}건 <span class="dim">/ ${st.max_orders_per_day}건</span></td><td class="dim">하루 전송 한도 ${st.max_orders_per_day}건</td></tr>
+    <tr><th>자동 감시</th><td><span class="st ${st.watch_running?'good':'idle'}">${st.watch_running?(st.watch_dry_run?'켜짐 (dry-run)':'켜짐'):'꺼짐'}</span></td><td class="dim">켜져 있어야 조건부 주문 실행${st.watch_last?' · 마지막 실행 '+tsLabel(st.watch_last):''}</td></tr>
+    ${(st.roll_due||[]).length?`<tr><th>월물 교체</th><td><span class="st warn">확인 필요</span></td><td class="dim">${esc(st.roll_due.join(', '))}</td></tr>`:''}`}
+  const A=S.accounts,biz=[A.domestic,A.overseas].map(a=>a&&a.biz_dt).filter(Boolean);
+  $('acct-asof').textContent=biz.length?'예탁자산 '+dayLabel(biz[0])+' 기준':'';
+  $('acct-body').innerHTML=[['domestic','국내'],['overseas','해외']].map(([k,n])=>{const a=A[k];
+    if(!a||a.error)return `<tr><td>${n}</td><td colspan="3">${errLine(a)}</td></tr>`;
+    const pos=a.positions.length?a.positions.map(p=>`${esc(p.name)} <span class="${p.qty>0?'buy':'sell'}">${p.qty>0?'+':''}${p.qty}</span>${p.unrealized!=null?` <span class="sub ${pc(p.unrealized)}">평가 ${money(p.unrealized,a.currency,true)}</span>`:''}`).join('<br>'):'없음';
+    return `<tr><td>${n}</td><td class="r">${money(a.total,a.currency)}</td><td class="r">${pos}</td><td class="r">${money(a.daily_loss_limit,a.currency)}</td></tr>`}).join('');
+  const sg=S.signals;
+  if(sg.error){$('sig-body').innerHTML=`<tr><td colspan="3">${errLine(sg)}</td></tr>`}else{
+    const f=sg.find(x=>x.for&&/^\d{4}-/.test(x.for));$('sig-asof').textContent=f?dayLabel(f.for):'';
+    $('sig-body').innerHTML=sg.map(x=>`<tr><td>${esc(x.title)}<span class="sub">${esc(x.sub)}${x.bar?' · 기준 봉 '+esc(String(x.bar).replace(/-/g,'').replace(/^(\d{4})(\d\d)(\d\d)$/,'$2/$3')):''}</span></td>
+      <td>${x.error?errLine(x):x.side?`<span class="${x.side} sig">${x.side==='buy'?'매수':'매도'} ${x.qty}계약</span>`:'<span class="dim">거래 없음</span>'}${x.why&&!x.error?`<button class="i" data-tip="${esc(x.why+(x.warn?' · '+x.warn:''))}">${INFO}</button>`:''}</td>
+      <td class="r"><button class="cp icon" data-cmd="${esc(x.cmd)}" aria-label="명령 복사">${COPY}</button></td></tr>`).join('')}
+  const fills=S.log.rows.filter(r=>r.price!=null&&r.result==='체결').slice(-5).reverse();
+  $('fill-asof').textContent=dayLabel(S.log.day);
+  $('fill-body').innerHTML=fills.length?fills.map(r=>`<tr><td class="num">${r.t}</td><td>${esc(r.name)}</td>${sideTd(r.side)}<td class="r">${r.qty??''}</td><td class="r">${r.price}</td></tr>`).join('')
+    :'<tr><td colspan="5" class="empty">이 날짜에 체결이 없습니다</td></tr>';
+}
+
+// ───────── 주문 내역 ─────────
+let logFilter='all';
+function renderLog(){
+  $('day').innerHTML=S.log_days.map(d=>`<option value="${d}"${d===S.log.day?' selected':''}>${dayLabel(d)}</option>`).join('');
+  $('log-src').textContent=S.log.day?`출처: results/orders_${S.log.day}.jsonl`:'';
+  drawLog();
+  $('agent-asof').textContent=dayLabel(S.log.day);
+  $('agent-body').innerHTML=S.agent.length?S.agent.map(a=>`<tr><td class="num">${a.t}</td><td>${esc(a.user)}<span class="sub">${esc(a.model||'')}</span></td>
+    <td>${a.cmds.length?a.cmds.map(c=>`<code>${esc(c)}</code>`).join('<br>'):DASH}</td><td class="r">${a.ms!=null?(a.ms/1000).toFixed(1)+'초':''}</td>
+    <td class="r">${a.cmds.length===1?`<button class="cp icon" data-cmd="${esc(a.cmds[0])}" aria-label="명령 복사">${COPY}</button>`:''}</td></tr>`).join('')
+    :'<tr><td colspan="5" class="empty">이 날짜에 에이전트 기록이 없습니다</td></tr>';
+}
+function drawLog(){
+  const rows=S.log.rows.filter(r=>logFilter==='all'||r.kind===logFilter).slice().reverse();
+  $('log-body').innerHTML=rows.length?rows.map(r=>`<tr>
+    <td class="num">${r.t}</td><td>${esc(r.name)}</td>${sideTd(r.side)}
+    <td>${esc(r.stage)}${r.tip?`<button class="i" data-tip="${esc(r.tip)}">${INFO}</button>`:''}</td>
+    <td class="r">${r.qty??DASH}</td><td class="r">${r.price!=null?(r.price_note?`<span class="dim" style="font-weight:400">${esc(r.price_note)}</span> `:'')+r.price:DASH}</td>
+    <td><span class="st ${r.st}">${esc(r.result)}</span></td><td class="r">${r.ms!=null?sec(r.ms):DASH}</td></tr>`).join('')
+    :'<tr><td colspan="8" class="empty">기록이 없습니다</td></tr>';
+}
+document.querySelectorAll('[data-f]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));logFilter=b.dataset.f;drawLog()}));
+
+// ───────── 조건부 주문 ─────────
+const PST={pending:['idle','승인 대기'],active:['good','감시 중'],done:['good','체결'],cancelled:['idle','취소'],expired:['idle','만료'],
+  failed:['bad','실행 거부'],unknown:['warn','확인 필요'],dry_run:['idle','dry-run']};
+function renderPlans(){
+  $('plans-asof').textContent=tsLabel(S.asof)+' 기준 · 자동 감시 '+(S.watch_running?'켜짐':'꺼짐');
+  const P=S.plans;
+  if(P.error){$('plans-body').innerHTML=`<tr><td colspan="10">${errLine(P)}</td></tr>`;return}
+  $('plans-body').innerHTML=P.length?P.map(p=>{const s=PST[p.status]||['idle',p.status];
+    const t=[p.reason,(p.problems||[]).join('; '),'계획 '+p.id].filter(Boolean).join(' · ');
+    return `<tr><td class="num">${mdhm(p.created)}</td><td>${esc(p.name)}</td>${sideTd(p.side)}<td class="r">${p.qty}</td>
+    <td><code>${esc(p.cond)}</code></td><td class="r">${p.type==='market'?'시장가':p.price??DASH}</td><td class="num">${mdhm(p.expires)}</td>
+    <td><span class="st ${s[0]}">${s[1]}</span><button class="i" data-tip="${esc(t)}">${INFO}</button></td>
+    <td class="r">${p.fill??DASH}</td><td class="r">${p.ms!=null?sec(p.ms):DASH}</td></tr>`}).join('')
+    :'<tr><td colspan="10" class="empty">등록된 조건부 주문이 없습니다</td></tr>';
+}
+
+// ───────── 전략 목록 ─────────
+function renderStrats(){
+  const L=S.strategies;
+  if(L.error){$('strat-body').innerHTML=`<tr><td colspan="4">${errLine(L)}</td></tr>`;return}
+  const mine=L.filter(x=>x.origin==='내 전략'),base=L.filter(x=>x.origin!=='내 전략');
+  const row=x=>x.detail?`<tr class="link" data-open="${esc(x.name)}" tabindex="0"><td>${esc(x.name)}<span class="sub">${esc(x.symbol||'')} · ${esc(x.title||'')}</span></td>
+      <td>${x.test?`시험 구간 ${x.test.trades}회 <span class="${pc(x.test.total)}">${money(x.test.total,x.test.currency,true)}</span><span class="sub">${esc(x.test.period)}, 연 샤프 ${x.test.sharpe_annual}</span>`:'<span class="dim">시험 구간 결과 없음</span>'}</td>
+      <td>${x.verdict?`<span class="st ${x.verdict==='기각'?'warn':x.verdict==='유지'?'good':'idle'}">${esc(x.verdict)}</span>${x.criteria?`<button class="i" data-tip="${esc('반증 기준 '+x.criteria)}">${INFO}</button>`:''}`:DASH}</td>
+      <td class="r"><svg class="chev"><use href="#ic-chev"/></svg></td></tr>`
+    :`<tr><td>${esc(x.name)}<span class="sub">${x.week}주차 · ${esc(x.title)}</span></td><td style="max-width:460px">${esc(x.headline)}</td><td>${DASH}</td>
+      <td class="r"><button class="cp icon" data-cmd="${esc(x.cmd)}" aria-label="명령 복사">${COPY}</button></td></tr>`;
+  $('strat-body').innerHTML=(mine.length?'<tr class="grp"><td colspan="4">내 전략</td></tr>'+mine.map(row).join(''):'')
+    +'<tr class="grp"><td colspan="4">검증된 전략 (2~6주차)</td></tr>'+base.map(row).join('');
+  document.querySelectorAll('tr.link').forEach(r=>{const go=()=>openStrategy(r.dataset.open);
+    r.addEventListener('click',go);r.addEventListener('keydown',e=>{if(e.key==='Enter')go()})});
+}
+
+// ───────── 한도와 비용 ─────────
+function renderCosts(){
+  const l=S.limits;
+  if(l.error){$('limit-body').innerHTML=`<tr><td colspan="3">${errLine(l)}</td></tr>`}else{
+  const two=(n,k,f)=>`<tr><td>${n}</td><td class="r">${f(l[k].KRW,'KRW')}</td><td class="r">${f(l[k].USD,'USD')}</td></tr>`;
+  const same=(n,v)=>`<tr><td>${n}</td><td class="r">${v}</td><td class="r">${v}</td></tr>`;
+  $('limit-body').innerHTML=same('1회 주문 수량',l.max_qty_per_order+'계약')+same('상품별 보유 수량',l.max_position_per_symbol+'계약')
+    +same('하루 주문 건수',l.max_orders_per_day+'건')+two('1회 주문 금액','max_notional_per_order',money)+two('전체 보유 금액','max_exposure',money)
+    +two('당일 손실 한도','max_daily_loss',money)
+    +same(`지정가와 현재가 차이<button class="i" data-tip="현재가에서 이 비율보다 멀리 떨어진 지정가 주문은 거부됩니다.">${INFO}</button>`,l.max_limit_deviation_pct+'% 이내')
+    +same(`시장가 전송 직전 가격 변동<button class="i" data-tip="미리보기 이후 가격이 이보다 불리하게 움직이면 전송하지 않습니다.">${INFO}</button>`,l.max_drift_ticks+'틱 이내')}
+  drawCosts();
+}
+let costFilter='all';
+function drawCosts(){
+  const C=S.costs;if(C.error){document.querySelector('#cost-table tbody').innerHTML=`<tr><td colspan="3">${errLine(C)}</td></tr>`;return}
+  document.querySelector('#cost-table tbody').innerHTML=C.filter(p=>costFilter==='all'||(p.fee.basis||'none')===costFilter).map(p=>{
+    const badge=p.fee.basis==='measured'?'<span class="st good" style="margin-left:6px">체결 확인</span>':'<span class="st" style="margin-left:6px">수수료표</span>';
+    const fee=p.fee.kind==='rate'?`거래대금의 ${(p.fee.value*100).toFixed(4)}% ${badge}`:
+      p.fee.kind==='fixed'?`${money(p.fee.value,p.fee.cur)} ${badge}`:'<span class="st warn">직접 입력</span>';
+    const t=p.fee.kind!=='none'?`<button class="i" data-tip="NH선물 수수료 부과 기준(시행 2026-09-07) 별표1 온라인 표준수수료. 체결 확인은 모의 계좌 체결 수수료가 표와 일치한 상품입니다.">${INFO}</button>`:`<button class="i" data-tip="수수료표에 없는 상품이라 전략을 만들 때 1계약 편도 수수료를 입력해야 합니다. 0은 입력할 수 없습니다.">${INFO}</button>`;
+    return `<tr><td>${esc(p.name)}<span class="sub mono">${esc(p.product)}</span></td><td>${fee}${t}</td><td class="r">${p.slip_ticks}틱</td></tr>`}).join('');
+}
+document.querySelectorAll('[data-c]').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('[data-c]').forEach(x=>x.setAttribute('aria-pressed',x===b));costFilter=b.dataset.c;drawCosts()}));
+
+// ───────── 차트 공통 ─────────
+const NS='http://www.w3.org/2000/svg';
+function E(tag,a,p){const e=document.createElementNS(NS,tag);for(const k in a)e.setAttribute(k,a[k]);if(p)p.appendChild(e);return e}
+const man=n=>(n<0?'−':'')+Math.abs(Math.round(n/1e4)).toLocaleString('ko-KR')+'만';
+function niceTicks(lo,hi,n){const span=hi-lo,step0=span/n,mag=10**Math.floor(Math.log10(step0)),
+  step=[1,2,2.5,5,10].map(s=>s*mag).find(s=>s>=step0);const out=[];for(let v=Math.ceil(lo/step)*step;v<=hi+1e-9;v+=step)out.push(+v.toFixed(10));return out}
+function tipAt(box,tip,html,x,y){tip.innerHTML=html;tip.style.display='block';
+  const w=tip.offsetWidth,W=box.clientWidth;tip.style.left=(x+16+w>W?x-w-16:x+16)+'px';tip.style.top=Math.max(0,y-10)+'px'}
+const dec=v=>{const s=String(v);return s.includes('.')?s.split('.')[1].length:0};
+
+// ───────── 전략 상세 ─────────
+let SD=null,months=3;
+const REASON={hold_bars:'보유 기간 만료',stop_loss:'손절',take_profit:'익절',exit:'청산 조건',reverse:'반대 신호',final:'구간 종료'};
+async function openStrategy(name,force){
+  showPage('p-sdetail','t-strats');
+  if(!SD||SD.name!==name||force){
+    $('sd-name').textContent=name+' (계산 중)';
+    try{const r=await fetch('/api/strategy?'+new URLSearchParams({name,...(force?{force:'1'}:{})}));const j=await r.json();
+      if(!r.ok)throw new Error(j.error||r.status);SD=j}
+    catch(e){$('sd-name').textContent=name;$('sd-note').innerHTML=errLine({error:e.message});return}
+  }
+  renderDetail();drawStrategy();
+}
+function renderDetail(){
+  const d=SD,r=d.rule,cur=r.cur,tick=r.tick;
+  $('sd-name').textContent=d.name;
+  const stopTxt=x=>x?(x.ticks!=null?`${x.ticks}틱 (${(x.ticks*tick).toFixed(dec(tick))}, 1계약 ${money(x.ticks*tick*r.mult,cur)})`:`${x.pct}%`):null;
+  $('sd-def').innerHTML=`<dt>대상</dt><dd>${esc(r.product)} <span class="mono">${esc(r.symbol)}</span> ${r.qty}계약, ${r.timeframe==='1d'?'일봉':esc(r.timeframe)} 기준</dd>
+    <dt>지표</dt><dd><code>${esc(JSON.stringify(r.indicators))}</code></dd><dt>데이터</dt><dd>${esc(d.data)}</dd>`;
+  const li=[];
+  if(r.long)li.push(`<li><span class="kw">IF</span> <code>${esc(r.long)}</code> <span class="kw">THEN</span> <b class="up">매수</b> ${r.qty}계약${r.long_exit?`, 청산 <code>${esc(r.long_exit)}</code>`:''}</li>`);
+  if(r.short)li.push(`<li><span class="kw">IF</span> <code>${esc(r.short)}</code> <span class="kw">THEN</span> <b class="down">매도</b> ${r.qty}계약${r.short_exit?`, 청산 <code>${esc(r.short_exit)}</code>`:''}</li>`);
+  if(r.stop_loss)li.push(`<li>진입가에서 <b>${stopTxt(r.stop_loss)}</b> 불리하면 <b>손절</b></li>`);
+  if(r.take_profit)li.push(`<li>진입가에서 <b>${stopTxt(r.take_profit)}</b> 유리하면 <b>익절</b></li>`);
+  if(r.hold_bars)li.push(`<li>${r.hold_bars}봉 보유 후 <b>청산</b></li>`);
+  $('sd-rules').innerHTML=li.join('');
+  $('sd-note').innerHTML=`비용: 왕복 슬리피지 ${d.costs.slip_ticks_roundtrip}틱, 수수료 ${esc(d.costs.fee)}. ${esc(d.costs.stop_fill)}.`
+    +(d.test_opened?'':' 시험 구간은 아직 열지 않아 학습 구간만 그렸습니다 (nhf strategy backtest '+esc(d.name)+' --test).')
+    +(d.benchmark?`<br>같은 상품의 검증된 전략 ${esc(d.benchmark.strategy)}: ${esc(d.benchmark.headline)}`:'');
+  $('sd-period').textContent=d.bars.length?d.bars[0][0].replace(/-/g,'.')+' – '+d.bars[d.bars.length-1][0].replace(/-/g,'.'):'';
+  const fz=d.falsification||{};
+  $('sd-stats').innerHTML=[['train','학습'],['test','시험']].filter(([k])=>d.stats[k]).map(([k,n])=>{const s=d.stats[k],v=fz[k];
+    return `<tr><td>${n}</td><td class="num">${esc(s.period)}</td><td class="r">${s.trades}회</td><td class="r">${s.win_rate!=null?(s.win_rate*100).toFixed(1)+'%':DASH}</td>
+    <td class="r ${pc(s.total)}">${money(s.total,cur,true)}</td><td class="r">${s.sharpe_annual??DASH}</td><td class="r">${money(s.max_drawdown,cur)}</td>
+    <td>${v?`<span class="st ${v.verdict==='기각'?'warn':v.verdict==='유지'?'good':'idle'}">${esc(v.verdict)}</span> <span class="dim">${esc(fz.criteria)}</span>`:DASH}</td></tr>`}).join('');
+}
+function drawStrategy(){
+  if(!SD||!SD.bars.length)return;
+  const SB=SD.bars,ST=SD.trades,EQ=new Map(SD.equity),cur=SD.rule.cur,dp=Math.max(2,dec(SD.rule.tick));
+  const tByEntry=new Map();ST.forEach(t=>tByEntry.set(t[0],t));
+  const box=$('sd-chart'),W=box.clientWidth,ps=$('sd-price'),es=$('sd-eq'),tip=$('sd-tip');
+  ps.innerHTML='';es.innerHTML='';
+  const end=SB[SB.length-1][0];let i0=0;
+  if(months){const d=new Date(end);d.setMonth(d.getMonth()-months);const s=d.toISOString().slice(0,10);i0=Math.max(0,SB.findIndex(b=>b[0]>=s))}
+  const bars=SB.slice(i0),n=bars.length,L=64,R=16,T=10,Bm=26,H=320,EH=150;
+  const x=i=>L+(n<2?0:i/(n-1))*(W-L-R);
+  const inR=new Set(bars.map(b=>b[0]));const tr=ST.filter(t=>inR.has(t[0]));
+  let lo=Math.min(...bars.map(b=>b[4]),...tr.map(t=>Math.min(t[3],t[4]))),hi=Math.max(...bars.map(b=>b[4]),...tr.map(t=>Math.max(t[3],t[4])));
+  const pad=(hi-lo)*.08||.1;lo-=pad;hi+=pad;
+  const y=v=>T+(hi-v)/(hi-lo)*(H-T-Bm);
+  ps.setAttribute('viewBox',`0 0 ${W} ${H}`);ps.setAttribute('height',H);
+  const it=SD.test_opened?bars.findIndex(b=>b[0]>=SD.test_start):-1;
+  if(it>=0){E('rect',{x:x(it),y:T,width:W-R-x(it),height:H-T-Bm,fill:'var(--sunk)'},ps);
+    E('text',{x:x(it)+6,y:T+14,class:'ax'},ps).textContent='시험 구간'}
+  niceTicks(lo,hi,5).forEach(v=>{E('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),class:'grid'},ps);
+    E('text',{x:L-8,y:y(v)+4,'text-anchor':'end',class:'ax'},ps).textContent=v.toFixed(2)});
+  E('line',{x1:L,x2:W-R,y1:H-Bm,y2:H-Bm,class:'base'},ps);
+  let last='';const fmtX=d=>months&&months<=3?`${+d.slice(5,7)}/${+d.slice(8)}`:d.slice(0,7).replace('-','.');
+  const step=Math.max(1,Math.ceil(n/8));
+  bars.forEach((b,i)=>{if(i%step)return;const lab=fmtX(b[0]);if(lab===last)return;last=lab;
+    E('text',{x:x(i),y:H-6,'text-anchor':'middle',class:'ax'},ps).textContent=lab});
+  E('path',{d:bars.map((b,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+y(b[4]).toFixed(1)).join(''),fill:'none',stroke:'var(--ink2)','stroke-width':1.5,'stroke-linejoin':'round'},ps);
+  const idx=new Map(bars.map((b,i)=>[b[0],i]));
+  const show=n<=280,sz=n<=40?12:n<=90?10:n<=150?8:6;
+  $('sd-dense').textContent=show?'':'기간이 길어 매매 표시를 생략했습니다. 1년 이하로 줄여 보세요';
+  if(show)tr.forEach(t=>{const i=idx.get(t[0]),j=idx.get(t[1])??i,xe=x(i),xx=x(j);
+    E('line',{x1:xe,y1:y(t[3]),x2:xx,y2:y(t[4]),stroke:t[2]>0?'var(--up)':'var(--down)','stroke-width':1,opacity:.6},ps);
+    E('use',{href:t[5]==='stop_loss'?'#mk-stop':'#mk-exit',x:xx-sz/2,y:y(t[4])-sz/2,width:sz,height:sz},ps);
+    E('use',{href:t[2]>0?'#mk-buy':'#mk-sell',x:xe-sz/2,y:y(t[3])-sz/2,width:sz,height:sz},ps)});
+  let run=0;const eqAt=new Map();SB.forEach(b=>{if(EQ.has(b[0]))run=EQ.get(b[0]);eqAt.set(b[0],run)});
+  const base=i0>0?eqAt.get(SB[i0-1][0]):0;const eq=bars.map(b=>eqAt.get(b[0])-base);let elo=Math.min(0,...eq),ehi=Math.max(0,...eq);const ep=(ehi-elo)*.08||1;elo-=ep;ehi+=ep;
+  const ey=v=>8+(ehi-v)/(ehi-elo)*(EH-8-Bm);
+  es.setAttribute('viewBox',`0 0 ${W} ${EH}`);es.setAttribute('height',EH);
+  if(it>=0)E('rect',{x:x(it),y:8,width:W-R-x(it),height:EH-8-Bm,fill:'var(--sunk)'},es);
+  niceTicks(elo,ehi,3).forEach(v=>{E('line',{x1:L,x2:W-R,y1:ey(v),y2:ey(v),class:v===0?'base':'grid'},es);
+    E('text',{x:L-8,y:ey(v)+4,'text-anchor':'end',class:'ax'},es).textContent=v===0?'0':cur==='USD'?'$'+Math.round(v).toLocaleString('en-US'):man(v)});
+  E('path',{d:eq.map((v,i)=>(i?'L':'M')+x(i).toFixed(1)+' '+ey(v).toFixed(1)).join(''),fill:'none',stroke:'var(--ink)','stroke-width':1.75,'stroke-linejoin':'round'},es);
+  const c1=E('line',{y1:T,y2:H-Bm,stroke:'var(--ink3)','stroke-width':1,'stroke-dasharray':'3 3',visibility:'hidden'},ps);
+  const c2=E('line',{y1:8,y2:EH-Bm,stroke:'var(--ink3)','stroke-width':1,'stroke-dasharray':'3 3',visibility:'hidden'},es);
+  const dot=E('circle',{r:3.5,fill:'var(--ink)',visibility:'hidden'},es);
+  [ps,es].forEach(sv=>{const ov=E('rect',{x:L,y:0,width:W-L-R,height:sv===ps?H:EH,fill:'transparent'},sv);
+    ov.addEventListener('mousemove',ev=>{const r=sv.getBoundingClientRect(),mx=(ev.clientX-r.left)*W/r.width;
+      const i=Math.max(0,Math.min(n-1,Math.round((mx-L)/(W-L-R)*(n-1)))),b=bars[i],t=tByEntry.get(b[0]);
+      [c1,c2].forEach(c=>{c.setAttribute('x1',x(i));c.setAttribute('x2',x(i));c.setAttribute('visibility','visible')});
+      dot.setAttribute('cx',x(i));dot.setAttribute('cy',ey(eq[i]));dot.setAttribute('visibility','visible');
+      let h=`<b>${b[0].replaceAll('-','.')}</b><div class="row"><span>종가</span><span class="num">${b[4].toFixed(dp)}</span></div>`;
+      if(t)h+=`<div class="row"><span>매매</span><span class="${t[2]>0?'buy':'sell'}">${t[2]>0?'매수':'매도'} ${t[3].toFixed(dp)} → ${t[4].toFixed(dp)}</span></div>
+        <div class="row"><span>청산 사유</span><span>${REASON[t[5]]||t[5]}</span></div><div class="row"><span>손익</span><span class="num ${pc(t[6])}">${money(t[6],cur,true)}</span></div>`;
+      h+=`<div class="row"><span>기간 누적 손익</span><span class="num ${pc(eq[i])}">${money(eq[i],cur,true)}</span></div>`;
+      const br=box.getBoundingClientRect();tipAt(box,tip,h,ev.clientX-br.left,ev.clientY-br.top)});
+    ov.addEventListener('mouseleave',()=>{[c1,c2,dot].forEach(c=>c.setAttribute('visibility','hidden'));tip.style.display='none'})});
+  const rows=tr.slice().reverse();
+  $('sd-count').textContent=`기간 내 ${tr.length}회${rows.length>15?' · 최근 15회 표시':''}`;
+  $('sd-trades').innerHTML=rows.slice(0,15).map(t=>`<tr><td class="num">${t[0].replaceAll('-','.')}</td>
+    <td class="${t[2]>0?'buy':'sell'}">${t[2]>0?'매수':'매도'}</td><td class="r">${t[3].toFixed(dp)}</td><td class="r">${t[4].toFixed(dp)}</td>
+    <td>${t[5]==='stop_loss'?'<span class="st warn">손절</span>':REASON[t[5]]||t[5]}</td><td class="r ${pc(t[6])}">${money(t[6],cur,true)}</td></tr>`).join('');
+}
+document.querySelectorAll('#sd-range button').forEach(b=>b.addEventListener('click',()=>{
+  document.querySelectorAll('#sd-range button').forEach(x=>x.setAttribute('aria-pressed',x===b));months=+b.dataset.m;drawStrategy()}));
+$('sd-back').addEventListener('click',()=>showPage('p-strats','t-strats'));
+
+// ───────── 체결 위치 (선택한 날짜, 체결이 가장 많은 종목) ─────────
+const mm=s=>{const [h,m,sec]=s.split(':').map(Number);return h*60+m+(sec||0)/60};
+const hhmm=m=>{m=Math.round(m);return `${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}`};
+function drawOrders(){
+  if(!S)return;
+  const fc=S.fills_chart,box=$('ord-chart'),sv=$('ord-svg'),tip=$('ord-tip'),W=box.clientWidth,H=260,L=64,R=16,T=10,Bm=26;
+  sv.innerHTML='';$('ord-note').textContent='';
+  if(!fc||fc.error){sv.setAttribute('height',0);$('ord-title').firstChild.textContent='체결 위치';
+    $('ord-note').innerHTML=fc&&fc.error?errLine(fc):'이 날짜에 체결이 없습니다';return}
+  $('ord-title').firstChild.textContent=fc.name+' 체결 위치';
+  sv.setAttribute('viewBox',`0 0 ${W} ${H}`);sv.setAttribute('height',H);
+  const ts=fc.fills.map(f=>mm(f.t)).concat(fc.conds.flatMap(c=>[mm(c.from),mm(c.to)]));
+  const t0=Math.floor(Math.min(...ts))-3,t1=Math.ceil(Math.max(...ts))+3;
+  const all=fc.bars.map(b=>({m:mm(b.t.slice(0,2)+':'+b.t.slice(2)),c:b.c})).filter(b=>b.c!=null);
+  const prev=all.filter(b=>b.m<t0).slice(-1),bars=prev.concat(all.filter(b=>b.m>=t0&&b.m<=t1));
+  const x=m=>L+(Math.max(t0,Math.min(t1,m))-t0)/(t1-t0)*(W-L-R);
+  const vs=bars.map(b=>b.c).concat(fc.fills.map(f=>f.px),fc.conds.map(c=>c.value));
+  const tk=fc.tick||0.01,lo=Math.min(...vs)-2*tk,hi=Math.max(...vs)+2*tk,y=v=>T+(hi-v)/(hi-lo)*(H-T-Bm),dp=Math.max(2,dec(tk));
+  niceTicks(lo,hi,5).forEach(v=>{E('line',{x1:L,x2:W-R,y1:y(v),y2:y(v),class:'grid'},sv);
+    E('text',{x:L-8,y:y(v)+4,'text-anchor':'end',class:'ax'},sv).textContent=v.toFixed(dp)});
+  E('line',{x1:L,x2:W-R,y1:H-Bm,y2:H-Bm,class:'base'},sv);
+  const st=Math.max(1,Math.ceil((t1-t0)/10));
+  for(let m=t0;m<=t1;m+=st)E('text',{x:x(m),y:H-6,'text-anchor':'middle',class:'ax'},sv).textContent=hhmm(m);
+  if(bars.length){let d='';bars.forEach((b,i)=>{const X=x(b.m),Y=y(b.c);d+=i?`H${X.toFixed(1)}V${Y.toFixed(1)}`:`M${X.toFixed(1)} ${Y.toFixed(1)}`});
+    d+=`H${x(t1)}`;E('path',{d,fill:'none',stroke:'var(--ink2)','stroke-width':1.5},sv)}
+  else $('ord-note').textContent='이 날짜의 1분봉을 받지 못해 체결 가격만 표시했습니다 (API 는 최근 300봉만 준다. 지난 날짜는 그날 대시보드를 열어 두면 results/dashboard 에 저장된다)'+(fc.bars_error?' · '+fc.bars_error:'');
+  fc.conds.forEach(c=>{E('line',{x1:x(mm(c.from)),x2:x(mm(c.to)),y1:y(c.value),y2:y(c.value),stroke:c.side==='sell'?'var(--down)':'var(--up)','stroke-width':1.5,'stroke-dasharray':'3 2'},sv);
+    E('text',{x:x(mm(c.from)),y:y(c.value)-8,class:'ax','text-anchor':'middle'},sv).textContent=c.text});
+  fc.fills.forEach(f=>{const X=x(mm(f.t)),Y=y(f.px),s=14;
+    E('use',{href:f.side>0?'#mk-buy':'#mk-sell',x:X-s/2,y:Y-s/2,width:s,height:s},sv);
+    const hit=E('circle',{cx:X,cy:Y,r:10,fill:'transparent'},sv);
+    hit.addEventListener('mousemove',ev=>{const br=box.getBoundingClientRect();
+      tipAt(box,tip,`<b>${f.t}</b><div class="row"><span>구분</span><span class="${f.side>0?'buy':'sell'}">${esc(f.kind)}</span></div>
+        <div class="row"><span>체결가</span><span class="num">${f.px}</span></div><div class="row"><span>주문번호</span><span class="num">${f.no?+f.no:'–'}</span></div>`,ev.clientX-br.left,ev.clientY-br.top)});
+    hit.addEventListener('mouseleave',()=>tip.style.display='none')});
+}
+addEventListener('resize',()=>{if($('p-sdetail').classList.contains('on'))drawStrategy();if($('p-log').classList.contains('on'))drawOrders()});
+const h0=decodeURIComponent(location.hash.slice(1));if(h0.startsWith('s='))openStrategy(h0.slice(2));else if(h0)$('t-'+h0)?.click();
+load(false);setAuto();
+// 서버는 요청이 없으면 스스로 끝난다(nhf-dashboard --idle). 탭이 열려 있는 동안은 살려 둔다
+function ping(){fetch('/api/ping').then(r=>{if(r.ok&&$('banner').dataset.down){$('banner').style.display='none';delete $('banner').dataset.down}})
+  .catch(()=>{const b=$('banner');b.dataset.down=1;b.textContent='대시보드 서버가 꺼졌습니다. 터미널에서 uv run nhf-dashboard 를 다시 실행하세요.';b.style.display='block'})}
+setInterval(ping,30000);
+// 백그라운드 탭은 브라우저가 타이머를 멈추거나 늦춘다. 탭으로 돌아오면 바로 한 번 확인해 꺼진 서버 안내를 늦지 않게 띄운다 (12/09 사용자 평가)
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)ping()});
+</script>
+</body>
+</html>

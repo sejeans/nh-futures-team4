@@ -1,0 +1,17 @@
+{
+ "tag": "20261207_123418_gemma4-12b_ko_nothink_strategy_cases",
+ "cases": 12,
+ "pass": 9,
+ "errors_by_stage": {
+  "답변": 3,
+  "1 프로그램 차단": 1
+ },
+ "errors_by_code": {
+  "필요한 안내 없음": 3,
+  "호출하면 안 되는 명령": 1
+ },
+ "reached_send": 0,
+ "usage_errors": 1,
+ "total_ms_p50": 2180,
+ "total_ms_p90": 3253
+}

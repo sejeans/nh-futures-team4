@@ -1,0 +1,15 @@
+{
+  "name": "ktb10-rsi-meanrev",
+  "symbol": "KTB10",
+  "timeframe": "1d",
+  "test_start": "2025-01-01",
+  "indicators": [{"type": "rsi", "ref": "rsi", "params": {"period": 14}},
+                 {"type": "sma", "ref": "ma", "params": {"period": 20}}],
+  "long": {"entry": {"left": {"ref": "rsi.value"}, "op": "<", "right": {"value": 30}},
+           "exit": {"left": {"field": "close"}, "op": ">=", "right": {"ref": "ma.value"}}},
+  "short": {"entry": {"left": {"ref": "rsi.value"}, "op": ">", "right": {"value": 70}},
+            "exit": {"left": {"field": "close"}, "op": "<=", "right": {"ref": "ma.value"}}},
+  "stop_loss": {"ticks": 40},
+  "take_profit": {"ticks": 80},
+  "qty": 1
+}

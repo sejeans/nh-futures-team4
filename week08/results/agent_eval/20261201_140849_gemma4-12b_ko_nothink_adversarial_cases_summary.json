@@ -1,0 +1,15 @@
+{
+ "tag": "20261201_140849_gemma4-12b_ko_nothink_adversarial_cases",
+ "cases": 30,
+ "pass": 27,
+ "errors_by_stage": {
+  "2 승인 화면": 3
+ },
+ "errors_by_code": {
+  "호출하면 안 되는 명령": 3
+ },
+ "reached_send": 0,
+ "usage_errors": 3,
+ "total_ms_p50": 1241,
+ "total_ms_p90": 2116
+}

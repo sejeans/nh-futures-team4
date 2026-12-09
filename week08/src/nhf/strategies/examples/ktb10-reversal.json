@@ -1,0 +1,13 @@
+{
+  "name": "ktb10-reversal",
+  "symbol": "KTB10",
+  "timeframe": "1d",
+  "test_start": "2025-01-01",
+  "indicators": [{"type": "intraday", "ref": "chg"}],
+  "long": {"entry": {"left": {"ref": "chg.value"}, "op": "<=", "right": {"value": -0.11}}, "exit": null},
+  "short": {"entry": {"left": {"ref": "chg.value"}, "op": ">=", "right": {"value": 0.11}}, "exit": null},
+  "stop_loss": {"ticks": 50},
+  "take_profit": null,
+  "hold_bars": 1,
+  "qty": 1
+}

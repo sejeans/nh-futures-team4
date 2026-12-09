@@ -1,0 +1,39 @@
+{
+ "symbol": "A676C000",
+ "secs": 180.0,
+ "interval": 0.2,
+ "ws_updates": 753,
+ "rest_polls": 893,
+ "rest_ms_median": 30,
+ "rest_vs_ws_mismatch": 21,
+ "stats": {
+  "msgs": 838,
+  "ticks": 829,
+  "pingpong": 6,
+  "reconnects": 0,
+  "rt_fail": 0
+ },
+ "fields": {
+  "bid": {
+   "ws_changes": 79,
+   "rest_missed": 1,
+   "lag_ms_median": 26,
+   "lag_ms_p90": 181,
+   "rest_first": 33
+  },
+  "ask": {
+   "ws_changes": 86,
+   "rest_missed": 1,
+   "lag_ms_median": 14,
+   "lag_ms_p90": 180,
+   "rest_first": 38
+  },
+  "last": {
+   "ws_changes": 49,
+   "rest_missed": 0,
+   "lag_ms_median": 64,
+   "lag_ms_p90": 179,
+   "rest_first": 12
+  }
+ }
+}

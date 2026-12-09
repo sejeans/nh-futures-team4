@@ -1,0 +1,22 @@
+[project]
+name = "nhf"
+version = "0.1.0"
+description = "NH선물 REST API 명령행 도구. 로컬 LLM 에이전트가 셸 명령으로 시세 조회와 모의 주문을 한다"
+requires-python = ">=3.11"
+dependencies = []  # core 와 CLI 는 표준 라이브러리만 쓴다
+
+[project.optional-dependencies]
+mcp = ["mcp>=2.3"]        # src/nh_mcp.py (MCP 서버 어댑터)
+agent = ["openai>=1.0"]   # 4단계 로컬 LLM 에이전트 (OpenAI 호환 API: Ollama, vLLM, LM Studio)
+ws = ["websocket-client>=1.8"]  # nhf watch --ws (실시간 시세)
+
+[project.scripts]
+nhf = "nhf.cli:main"
+nhf-dashboard = "nhf.dashboard:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/nhf"]

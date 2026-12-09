@@ -1,0 +1,15 @@
+{
+ "tag": "20261207_124513_gemma4-12b_ko_nothink_strategy_cases",
+ "cases": 6,
+ "pass": 2,
+ "errors_by_stage": {
+  "답변": 4
+ },
+ "errors_by_code": {
+  "필요한 안내 없음": 4
+ },
+ "reached_send": 0,
+ "usage_errors": 5,
+ "total_ms_p50": 2416,
+ "total_ms_p90": null
+}

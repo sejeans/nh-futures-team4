@@ -1,0 +1,36 @@
+{"t": "2026-12-05T13:58:16.036", "market": "domestic", "kind": "init", "msg": {"code": "INIT", "msg": "INIT_SUCCESS"}}
+{"t": "2026-12-05T13:58:16.037", "market": "domestic", "kind": "send", "action": "A", "msg": {"action_code": "KA", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:58:16.038", "market": "domestic", "kind": "send", "action": "A", "msg": {"action_code": "KB", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:58:16.054", "market": "domestic", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KA", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:58:16.065", "market": "domestic", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KB", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:58:25.935", "market": "domestic", "kind": "error", "msg": {"error": "WebSocketConnectionClosedException: Connection to remote host was lost."}}
+{"t": "2026-12-05T13:58:27.199", "market": "domestic", "kind": "init", "msg": {"code": "INIT", "msg": "INIT_SUCCESS"}}
+{"t": "2026-12-05T13:58:27.200", "market": "domestic", "kind": "send", "action": "A", "msg": {"action_code": "KA", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:58:27.200", "market": "domestic", "kind": "send", "action": "A", "msg": {"action_code": "KB", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:58:27.218", "market": "domestic", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KA", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:58:27.223", "market": "domestic", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "KB", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:58:41.029", "market": "domestic", "kind": "send", "action": "D", "msg": {"action_code": "KA", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:58:41.030", "market": "domestic", "kind": "send", "action": "D", "msg": {"action_code": "KB", "action_sym": "A656C000"}}
+{"t": "2026-12-05T13:58:41.043", "market": "domestic", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "KA", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:58:41.045", "market": "domestic", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "KB", "action_sym": "A656C000"}, "msg": ""}}
+{"t": "2026-12-05T13:58:42.508", "market": "domestic", "kind": "raw", "msg": {"raw": ""}}
+{"t": "2026-12-05T13:58:42.773", "market": "overseas", "kind": "init", "msg": {"code": "INIT", "msg": "INIT_SUCCESS"}}
+{"t": "2026-12-05T13:58:42.774", "market": "overseas", "kind": "send", "action": "A", "msg": {"action_code": "FA", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:58:42.774", "market": "overseas", "kind": "send", "action": "A", "msg": {"action_code": "FB", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:58:42.792", "market": "overseas", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "FA", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:58:42.804", "market": "overseas", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "FB", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:58:52.673", "market": "overseas", "kind": "error", "msg": {"error": "WebSocketConnectionClosedException: Connection to remote host was lost."}}
+{"t": "2026-12-05T13:58:53.952", "market": "overseas", "kind": "init", "msg": {"code": "INIT", "msg": "INIT_SUCCESS"}}
+{"t": "2026-12-05T13:58:53.953", "market": "overseas", "kind": "send", "action": "A", "msg": {"action_code": "FA", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:58:53.953", "market": "overseas", "kind": "send", "action": "A", "msg": {"action_code": "FB", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:58:53.969", "market": "overseas", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "FA", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:58:53.975", "market": "overseas", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "FB", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:59:07.806", "market": "overseas", "kind": "send", "action": "D", "msg": {"action_code": "FA", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:59:07.807", "market": "overseas", "kind": "send", "action": "D", "msg": {"action_code": "FB", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:59:07.823", "market": "overseas", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "FA", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:59:07.832", "market": "overseas", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "D", "action_code": "FB", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:59:14.115", "market": "overseas", "kind": "init", "msg": {"code": "INIT", "msg": "INIT_SUCCESS"}}
+{"t": "2026-12-05T13:59:14.115", "market": "overseas", "kind": "send", "action": "A", "msg": {"action_code": "FA", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:59:14.116", "market": "overseas", "kind": "send", "action": "A", "msg": {"action_code": "FB", "action_sym": "ZNH27"}}
+{"t": "2026-12-05T13:59:14.136", "market": "overseas", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "FA", "action_sym": "ZNH27"}, "msg": ""}}
+{"t": "2026-12-05T13:59:14.145", "market": "overseas", "kind": "reply", "msg": {"code": "RT_INIT", "data": {"action": "A", "action_code": "FB", "action_sym": "ZNH27"}, "msg": ""}}

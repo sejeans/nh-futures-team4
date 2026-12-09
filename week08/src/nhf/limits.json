@@ -1,0 +1,17 @@
+{
+  "allowed_products": ["KTB3", "KTB10", "KTB30", "KOSPI200", "MINI", "KQ150", "USD",
+                       "ZT", "ZF", "ZN", "ZB", "MES", "MNQ", "MCL", "MGC", "CL", "6E"],
+  "blocked_symbols": {},
+  "max_legs": 2,
+  "max_qty_per_order": 3,
+  "max_position_per_symbol": 5,
+  "max_orders_per_day": 20,
+  "max_limit_deviation_pct": {"default": 0.5,
+                              "KTB3": 0.3, "KTB10": 0.7, "KTB30": 0.9, "KOSPI200": 6.2, "MINI": 6.0, "KQ150": 6.5, "USD": 1.0,
+                              "ZT": 0.3, "ZF": 0.5, "ZN": 0.8, "ZB": 1.3, "MES": 2.7, "MNQ": 4.5, "MCL": 5.7, "MGC": 5.0,
+                              "CL": 5.6, "6E": 0.8},
+  "max_drift_ticks": 2,
+  "max_notional_per_order": {"KRW": 300000000, "USD": 250000},
+  "max_exposure": {"KRW": 600000000, "USD": 500000},
+  "max_daily_loss": {"KRW": 1000000, "USD": 1000}
+}
