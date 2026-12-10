@@ -371,6 +371,116 @@ def signal_at(r, i, bars, ser):
     return 0 if lg == sh else 1 if lg else -1
 
 
+# ---------------- 규칙을 문장으로 ----------------
+# strategy check 결과와 저장 승인 화면에 붙인다. LLM 이 아니라 이 코드가 JSON 을 그대로 읽어 만든다 (12/10, 고도화 G)
+# 12/06 만들기 창이 "어제 장중에 0.2 이상 오르면"을 장중 변동(intraday)이 아니라 전일 대비 수익률(ret.pct)로 작성했는데
+# strategy check 는 형식만 보고 통과시켰다. 사람이 저장 전에 이 문장을 보고 요청과 다른지 확인한다
+
+FIELD_KO = {"open": "시가", "high": "고가", "low": "저가", "close": "종가"}
+OP_KO = {">": "보다 크면", "<": "보다 작으면", ">=": " 이상이면", "<=": " 이하이면", "==": "와 같으면",
+         "cross_above": "을 아래에서 위로 돌파하면", "cross_below": "을 위에서 아래로 돌파하면"}
+
+
+def _josa(word, pair):
+    """받침에 따라 이/가, 을/를. 한글이 아니면 앞의 것"""
+    ch = word.rstrip()[-1:] if word.strip() else ""
+    if "가" <= ch <= "힣":
+        return pair[0] if (ord(ch) - 0xAC00) % 28 else pair[1]
+    return pair[0]
+
+
+def _day(offset):
+    """날짜는 주문이 체결되는 날(오늘) 기준으로 쓴다. 엔진은 i번째 봉 종가 신호로 i+1번째 봉 시가에 체결하므로
+    offset 0 은 전일, 1 은 2일 전 값이다. 사람은 "어제 오르면 오늘 판다"처럼 체결일 기준으로 말하기 때문이다
+    (12/10 시험: "어제 장중 0.2 이상 오르면 오늘 시가에 매도"를 모델이 offset 1 로 작성해 하루 늦게 진입하는 규칙이 됐다)"""
+    return "전일" if offset == 0 else f"{offset + 1}일 전"
+
+
+def _ind_name(ind, key):
+    t, pr = ind["type"], {**INDICATORS[ind["type"]][0], **(ind.get("params") or {})}
+    src = FIELD_KO.get(pr.get("source", "close"), pr.get("source"))
+    if t == "sma":
+        return f"{pr['period']}일 단순이동평균({src})"
+    if t == "ema":
+        return f"{pr['period']}일 지수이동평균({src})"
+    if t == "rsi":
+        return f"RSI({pr['period']}) 값"
+    if t == "bollinger":
+        return {"upper": "볼린저밴드 상단", "middle": "볼린저밴드 중심선", "lower": "볼린저밴드 하단",
+                "pctb": "볼린저밴드 %B 값"}[key] + f"({pr['period']}일, {pr['k']}σ)"
+    if t == "atr":
+        return f"ATR({pr['period']}) 값"
+    if t == "zscore":
+        return f"{pr['period']}일 z점수({src})"
+    if t == "ret":
+        base = "그 전날 종가" if pr["period"] == 1 else f"그 {pr['period']}일 전 종가"
+        return ("등락폭" if key == "pt" else "등락률") + f"({base} 대비, " + ("포인트)" if key == "pt" else "%)")
+    if t == "intraday":
+        return "장중 변동폭(종가 - 시가, 포인트)"
+    return f"{t}.{key}"
+
+
+def _operand_ko(o, inds, same_day=None):
+    """same_day: 왼쪽 피연산자와 같은 날이면 날짜를 반복하지 않는다"""
+    if "value" in o:
+        return f"{o['value']:g}" if isinstance(o["value"], (int, float)) else str(o["value"])
+    off = o.get("offset", 0)
+    day = "" if same_day == off else _day(off) + " "
+    if "field" in o:
+        return day + FIELD_KO.get(o["field"], o["field"])
+    ref, _, key = o["ref"].partition(".")
+    ind = next((x for x in inds if x.get("ref") == ref), None)
+    return day + (_ind_name(ind, key) if ind else o["ref"])
+
+
+def describe_cond(c, inds):
+    """조건 트리를 한 문장으로. 묶음은 괄호로 감싼다"""
+    if "all" in c or "any" in c:
+        k = "all" if "all" in c else "any"
+        parts = [describe_cond(x, inds) for x in c[k]]
+        if len(parts) == 1:
+            return parts[0]
+        # "A이면, B이면" → "(A이고 B이면)" / "(A이거나 B이면)"
+        return "(" + " ".join(p.removesuffix("면") + ("고" if k == "all" else "거나") if i < len(parts) - 1 else p
+                              for i, p in enumerate(parts)) + ")"
+    left = _operand_ko(c["left"], inds)
+    same = None if "value" in c["left"] else c["left"].get("offset", 0)
+    right = _operand_ko(c["right"], inds, same)
+    if c["left"].get("ref", "").endswith(".pct") and "value" in c["right"]:
+        right += "%"
+    op = c["op"]
+    if op in ("cross_above", "cross_below"):
+        return f"{left}{_josa(left, '이가')} {right}{_josa(right, '을를')}" + OP_KO[op][1:]
+    return f"{left}{_josa(left, '이가')} {right}{OP_KO[op]}"
+
+
+def describe(r):
+    """규칙 JSON 을 사람이 읽는 문장 목록으로. 날짜는 체결일(오늘) 기준 (run 의 체결 규칙: 전일 종가 신호 → 오늘 시가 체결)"""
+    inds = r.get("indicators") or []
+    lines = [f"대상: {r.get('symbol')} 일봉, {r.get('qty', 1)}계약. 날짜는 주문이 체결되는 날(오늘) 기준"]
+    for side, ko in (("long", "매수"), ("short", "매도")):
+        d = r.get(side)
+        if not d:
+            lines.append(f"{ko} 진입: 없음")
+            continue
+        lines.append(f"{ko} 진입: {describe_cond(d['entry'], inds)} 오늘 시가에 {ko}")
+        if d.get("exit"):
+            lines.append(f"{ko} 청산: {describe_cond(d['exit'], inds)} 오늘 시가에 청산")
+    for k, ko in (("stop_loss", "손절"), ("take_profit", "익절")):
+        x = r.get(k)
+        if x:
+            amt = f"{x['ticks']}틱" if "ticks" in x else f"{x['pct']}%"
+            lines.append(f"{ko}: 진입가에서 {amt} " + ("불리하게" if k == "stop_loss" else "유리하게") + " 움직이면 장중 즉시")
+    hb = r.get("hold_bars")
+    if hb:
+        lines.append("보유 기간: 진입한 날 종가에 청산" if hb == 1 else f"보유 기간: 보유 {hb}번째 날 종가에 청산")
+    if not any((r.get(s) or {}).get("exit") for s in ("long", "short")) and not hb:
+        lines.append("청산 조건 없음: 손절, 익절, 반대 방향 진입 신호로만 청산")
+    span = f"{r['start']}부터 " if r.get("start") else "처음부터 "
+    lines.append(f"학습 구간: {span}{r.get('test_start')} 전까지. 시험 구간({r.get('test_start')}부터)은 --test 로만 연다")
+    return lines
+
+
 # ---------------- 엔진 ----------------
 
 def _fee_text(tab):
@@ -515,6 +625,16 @@ def hold_benchmark(r, bars, lo, hi):
 
 
 def selfcheck():
+    # 규칙 문장 (고도화 G): 12/06 오해 사례처럼 장중 변동과 전일 대비 수익률이 다른 문장으로 보인다
+    d = describe({"symbol": "KTB10", "test_start": "2025-01-01", "indicators": [{"type": "intraday", "ref": "c"}, {"type": "ret", "ref": "r"}],
+                  "long": {"entry": {"left": {"ref": "c.value"}, "op": ">=", "right": {"value": 0.2}}, "exit": None},
+                  "short": {"entry": {"all": [{"left": {"ref": "r.pct", "offset": 1}, "op": "<=", "right": {"value": -0.2}},
+                                              {"left": {"field": "close"}, "op": "cross_below", "right": {"field": "open"}}]}, "exit": None},
+                  "hold_bars": 1})
+    assert d[1] == "매수 진입: 전일 장중 변동폭(종가 - 시가, 포인트)이 0.2 이상이면 오늘 시가에 매수", d[1]
+    assert d[2] == ("매도 진입: (2일 전 등락률(그 전날 종가 대비, %)이 -0.2% 이하이고 전일 종가가 시가를 위에서 아래로 돌파하면)"
+                    " 오늘 시가에 매도"), d[2]
+    assert d[3] == "보유 기간: 진입한 날 종가에 청산" and _josa("값", "이가") == "이" and _josa("종가", "이가") == "가"
     ok = {"name": "t-x", "symbol": "KTB10", "test_start": "2025-01-01", "indicators": [{"type": "rsi", "ref": "r"}],
           "long": {"entry": {"left": {"ref": "r.value"}, "op": "<", "right": {"value": 30}}, "exit": None}, "short": None}
     validate(ok)

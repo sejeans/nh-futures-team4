@@ -219,6 +219,8 @@ def basis_lines(new_messages, now=None):
             else:
                 out.append(f"[nhf 예수금] 해외 {_day(r['biz_dt'])} 기준{note}: 예탁총액 ${r.get('예탁총액') or 0:,.2f}, "
                            f"평가예탁총액 ${r.get('평가예탁총액') or 0:,.2f}")
+        if isinstance(r, dict) and isinstance(r.get("rule_text"), list):  # 전략 규칙 문장 (고도화 G). LLM 이 요약을 바꿔 써도 원문이 보인다
+            out += [f"[nhf 규칙] {ln}" for ln in r["rule_text"]]
         for q in (r if isinstance(r, list) else []):
             code = q.get("symbol") if isinstance(q, dict) else None
             if code not in core.SYMBOLS or "last" not in q:

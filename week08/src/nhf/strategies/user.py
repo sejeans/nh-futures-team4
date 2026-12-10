@@ -114,8 +114,9 @@ def check(src):
         return {"ok": False, "errors": e.errors}
     _, _, c = rules.costs(r)
     return {"ok": True, "name": r["name"], "symbol": r["_code"], "product": r["_spec"]["product"],
-            "test_start": r["test_start"], "costs": c,
-            "note": "저장하지 않았다. 사용자에게 규칙과 반증 기준을 보여 주고 동의를 받은 뒤 strategy save 로 저장한다"}
+            "test_start": r["test_start"], "costs": c, "rule_text": rules.describe(r),
+            "note": "저장하지 않았다. rule_text 를 그대로 사용자에게 보여 주고 요청한 전략과 같은지 확인받는다. "
+                    "반증 기준도 정해 동의를 받은 뒤 strategy save 로 저장한다"}
 
 
 def save(src):

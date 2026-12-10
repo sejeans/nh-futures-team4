@@ -360,7 +360,8 @@ def rule_text(args):
     side = {d: ("있음" if body.get(d) else "없음") for d in ("long", "short")}
     return (f"  [전략 저장] {r['name']} / {r['product']} 일봉 / 매수 진입 {side['long']}, 매도 진입 {side['short']}\n"
             f"  지표 {', '.join(i['type'] for i in body.get('indicators', [])) or '없음'} / 손절 {body.get('stop_loss')} / 익절 {body.get('take_profit')}"
-            f" / 보유 봉 {body.get('hold_bars')} / 시험 시작 {r['test_start']}" + _test_seen_warning(r["name"]))
+            f" / 보유 봉 {body.get('hold_bars')} / 시험 시작 {r['test_start']}\n"
+            + "\n".join("    " + ln for ln in r["rule_text"]) + _test_seen_warning(r["name"]))
 
 
 def _test_seen_warning(name):
