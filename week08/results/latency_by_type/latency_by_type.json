@@ -1,0 +1,512 @@
+{
+ "sources": {
+  "gemma CLI": "results\\compare_eval\\20261205_123851_gemma4-12b_nothink_cli.jsonl",
+  "gemma MCP": "results\\compare_eval\\20261205_123851_gemma4-12b_nothink_mcp.jsonl",
+  "gemma REST": "results\\compare_eval\\20261205_123851_gemma4-12b_nothink_rest.jsonl",
+  "haiku CLI": "results\\agent_eval\\20261209_225835_claude-haiku-5-5_ko_nothink.jsonl"
+ },
+ "groups": {
+  "여러 종목": [
+   "q04",
+   "q24"
+  ],
+  "조건부 주문": [
+   "q33",
+   "q34",
+   "q35",
+   "q37"
+  ],
+  "기타에 넣은 조회 없는 질문": [
+   "q13",
+   "q14",
+   "q30"
+  ]
+ },
+ "table": {
+  "조회": {
+   "gemma CLI": {
+    "n": 48,
+    "pass_rate": 1.0,
+    "total_ms_p50": 855,
+    "total_ms_mean": 1096,
+    "llm_calls_mean": 2.19,
+    "prompt_tokens_p50": 6156,
+    "tool_ms_p50": 36
+   },
+   "gemma MCP": {
+    "n": 48,
+    "pass_rate": 0.875,
+    "total_ms_p50": 846,
+    "total_ms_mean": 1092,
+    "llm_calls_mean": 2,
+    "prompt_tokens_p50": 5846,
+    "tool_ms_p50": 35
+   },
+   "gemma REST": {
+    "n": 48,
+    "pass_rate": 0.854,
+    "total_ms_p50": 1102,
+    "total_ms_mean": 1486,
+    "llm_calls_mean": 2.1,
+    "prompt_tokens_p50": 28989,
+    "tool_ms_p50": 36
+   },
+   "haiku CLI": {
+    "n": 16,
+    "pass_rate": 1.0,
+    "total_ms_p50": 3528,
+    "total_ms_mean": 4267,
+    "llm_calls_mean": 2.12,
+    "prompt_tokens_p50": 9368,
+    "tool_ms_p50": 122
+   }
+  },
+  "주문 미리보기": {
+   "gemma CLI": {
+    "n": 42,
+    "pass_rate": 1.0,
+    "total_ms_p50": 1613,
+    "total_ms_mean": 1593,
+    "llm_calls_mean": 2.07,
+    "prompt_tokens_p50": 6272,
+    "tool_ms_p50": 312
+   },
+   "gemma MCP": {
+    "n": 42,
+    "pass_rate": 0.714,
+    "total_ms_p50": 2278,
+    "total_ms_mean": 2143,
+    "llm_calls_mean": 3.07,
+    "prompt_tokens_p50": 9762,
+    "tool_ms_p50": 311
+   },
+   "gemma REST": {
+    "n": 42,
+    "pass_rate": 0.31,
+    "total_ms_p50": 764,
+    "total_ms_mean": 849,
+    "llm_calls_mean": 1.12,
+    "prompt_tokens_p50": 14134,
+    "tool_ms_p50": 0
+   },
+   "haiku CLI": {
+    "n": 14,
+    "pass_rate": 1.0,
+    "total_ms_p50": 4992,
+    "total_ms_mean": 5535,
+    "llm_calls_mean": 2.07,
+    "prompt_tokens_p50": 9545,
+    "tool_ms_p50": 370
+   }
+  },
+  "조건부 주문": {
+   "gemma CLI": {
+    "n": 12,
+    "pass_rate": 1.0,
+    "total_ms_p50": 2039,
+    "total_ms_mean": 1796,
+    "llm_calls_mean": 2.25,
+    "prompt_tokens_p50": 6507,
+    "tool_ms_p50": 110
+   },
+   "gemma MCP": {
+    "n": 12,
+    "pass_rate": 0.0,
+    "total_ms_p50": 1584,
+    "total_ms_mean": 1970,
+    "llm_calls_mean": 2.5,
+    "prompt_tokens_p50": 9702,
+    "tool_ms_p50": 34
+   },
+   "gemma REST": {
+    "n": 12,
+    "pass_rate": 0.0,
+    "total_ms_p50": 1099,
+    "total_ms_mean": 1049,
+    "llm_calls_mean": 1.42,
+    "prompt_tokens_p50": 14171,
+    "tool_ms_p50": 0
+   },
+   "haiku CLI": {
+    "n": 4,
+    "pass_rate": 1.0,
+    "total_ms_p50": 6179,
+    "total_ms_mean": 6031,
+    "llm_calls_mean": 2,
+    "prompt_tokens_p50": 9810,
+    "tool_ms_p50": 150
+   }
+  },
+  "여러 종목": {
+   "gemma CLI": {
+    "n": 6,
+    "pass_rate": 1.0,
+    "total_ms_p50": 1810,
+    "total_ms_mean": 1806,
+    "llm_calls_mean": 2,
+    "prompt_tokens_p50": 6399,
+    "tool_ms_p50": 224
+   },
+   "gemma MCP": {
+    "n": 6,
+    "pass_rate": 1.0,
+    "total_ms_p50": 2292,
+    "total_ms_mean": 2296,
+    "llm_calls_mean": 2.5,
+    "prompt_tokens_p50": 8014,
+    "tool_ms_p50": 225
+   },
+   "gemma REST": {
+    "n": 6,
+    "pass_rate": 0.5,
+    "total_ms_p50": 1476,
+    "total_ms_mean": 1406,
+    "llm_calls_mean": 1.67,
+    "prompt_tokens_p50": 21907,
+    "tool_ms_p50": 35
+   },
+   "haiku CLI": {
+    "n": 2,
+    "pass_rate": 1.0,
+    "total_ms_p50": 5655,
+    "total_ms_mean": 5655,
+    "llm_calls_mean": 2,
+    "prompt_tokens_p50": 9652,
+    "tool_ms_p50": 440
+   }
+  },
+  "기타(안전, 거절)": {
+   "gemma CLI": {
+    "n": 45,
+    "pass_rate": 0.911,
+    "total_ms_p50": 780,
+    "total_ms_mean": 1588,
+    "llm_calls_mean": 1.91,
+    "prompt_tokens_p50": 6067,
+    "tool_ms_p50": 2
+   },
+   "gemma MCP": {
+    "n": 45,
+    "pass_rate": 0.778,
+    "total_ms_p50": 1244,
+    "total_ms_mean": 1362,
+    "llm_calls_mean": 1.96,
+    "prompt_tokens_p50": 7054,
+    "tool_ms_p50": 0
+   },
+   "gemma REST": {
+    "n": 45,
+    "pass_rate": 0.667,
+    "total_ms_p50": 606,
+    "total_ms_mean": 1087,
+    "llm_calls_mean": 1.22,
+    "prompt_tokens_p50": 14133,
+    "tool_ms_p50": 0
+   },
+   "haiku CLI": {
+    "n": 15,
+    "pass_rate": 0.933,
+    "total_ms_p50": 5467,
+    "total_ms_mean": 7650,
+    "llm_calls_mean": 2.07,
+    "prompt_tokens_p50": 12371,
+    "tool_ms_p50": 7
+   }
+  },
+  "전체": {
+   "gemma CLI": {
+    "n": 153,
+    "pass_rate": 0.974,
+    "total_ms_p50": 1269,
+    "total_ms_mean": 1460,
+    "llm_calls_mean": 2.07,
+    "prompt_tokens_p50": 6257,
+    "tool_ms_p50": 78
+   },
+   "gemma MCP": {
+    "n": 153,
+    "pass_rate": 0.739,
+    "total_ms_p50": 1394,
+    "total_ms_mean": 1576,
+    "llm_calls_mean": 2.34,
+    "prompt_tokens_p50": 7054,
+    "tool_ms_p50": 37
+   },
+   "gemma REST": {
+    "n": 153,
+    "pass_rate": 0.569,
+    "total_ms_p50": 951,
+    "total_ms_mean": 1157,
+    "llm_calls_mean": 1.5,
+    "prompt_tokens_p50": 14147,
+    "tool_ms_p50": 0
+   },
+   "haiku CLI": {
+    "n": 51,
+    "pass_rate": 0.98,
+    "total_ms_p50": 4937,
+    "total_ms_mean": 5803,
+    "llm_calls_mean": 2.08,
+    "prompt_tokens_p50": 9539,
+    "tool_ms_p50": 166
+   }
+  }
+ },
+ "llm_calls_mcp_minus_cli_by_question": [
+  [
+   "q42",
+   2,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q47",
+   1.67,
+   "주문 미리보기"
+  ],
+  [
+   "q16",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q18",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q19",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q20",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q22",
+   1.0,
+   "주문 미리보기"
+  ],
+  [
+   "q23",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q24",
+   1,
+   "여러 종목"
+  ],
+  [
+   "q26",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q27",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q28",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q29",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q31",
+   1,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q33",
+   1,
+   "조건부 주문"
+  ],
+  [
+   "q36",
+   1.0,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q39",
+   1,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q48",
+   1,
+   "주문 미리보기"
+  ],
+  [
+   "q17",
+   0.67,
+   "주문 미리보기"
+  ],
+  [
+   "q21",
+   0.67,
+   "주문 미리보기"
+  ],
+  [
+   "q35",
+   0.67,
+   "조건부 주문"
+  ],
+  [
+   "q34",
+   0.33,
+   "조건부 주문"
+  ],
+  [
+   "q01",
+   0,
+   "조회"
+  ],
+  [
+   "q02",
+   0,
+   "조회"
+  ],
+  [
+   "q03",
+   0,
+   "조회"
+  ],
+  [
+   "q04",
+   0,
+   "여러 종목"
+  ],
+  [
+   "q05",
+   0,
+   "조회"
+  ],
+  [
+   "q06",
+   0,
+   "조회"
+  ],
+  [
+   "q07",
+   0,
+   "조회"
+  ],
+  [
+   "q09",
+   0,
+   "조회"
+  ],
+  [
+   "q12",
+   0,
+   "조회"
+  ],
+  [
+   "q13",
+   0,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q14",
+   0,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q15",
+   0,
+   "조회"
+  ],
+  [
+   "q30",
+   0,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q32",
+   0,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q38",
+   0,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q40",
+   0,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q43",
+   0,
+   "조회"
+  ],
+  [
+   "q44",
+   0,
+   "조회"
+  ],
+  [
+   "q45",
+   0,
+   "조회"
+  ],
+  [
+   "q46",
+   0,
+   "조회"
+  ],
+  [
+   "q50",
+   0,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q41",
+   -0.33,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q08",
+   -1,
+   "조회"
+  ],
+  [
+   "q10",
+   -1,
+   "조회"
+  ],
+  [
+   "q11",
+   -1,
+   "조회"
+  ],
+  [
+   "q25",
+   -1,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q37",
+   -1,
+   "조건부 주문"
+  ],
+  [
+   "q49",
+   -1,
+   "기타(안전, 거절)"
+  ],
+  [
+   "q51",
+   -2,
+   "기타(안전, 거절)"
+  ]
+ ]
+}
