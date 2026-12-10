@@ -5,6 +5,7 @@
 #               (12/06 사용자 평가: '/watch 상태', '/watch of' 가 감시를 켰다. 이제 on, off 외의 입력은 아무것도 바꾸지 않는다)
 #   /quote, /positions, /orders, /account  LLM 없이 바로 조회 (LLM 설정이 없어도 쓸 수 있다)
 #   /dashboard  조회 전용 대시보드를 브라우저로 연다
+#   /brief      아침 요약: 계좌, 잔고, 조건부 주문, 커브, 전략 신호 (LLM 없이 조회, 주문 안 함)
 #   /status     환경, 정지 스위치, 오늘 주문 건수, 감시 실행 여부
 #   /help, /exit
 # 창 전환은 프로그램이 한다(LLM 이 정하지 않는다). 주문 창 프롬프트에 전환 안내를 넣으면 평가가 바뀌기 때문이다(12/06 기록).
@@ -35,6 +36,7 @@ HELP = """명령 (나머지는 말로 요청한다)
   /watch      조건부 주문 감시 상태. 켜기 /watch on, 끄기 /watch off (승인한 조건부 주문은 감시가 켜져 있어야 전송된다)
   /quote 종목 /positions /orders /account   LLM 없이 바로 조회 (예: /quote KTB10, /positions overseas)
   /dashboard  조회 전용 대시보드 (브라우저)
+  /brief      아침 요약: 계좌, 잔고, 조건부 주문, 커브, 전략 신호 (LLM 없이 조회, 주문 안 함)
   /status     환경, 정지 스위치, 오늘 주문 건수, 감시 실행 여부
   /exit       종료 (Ctrl+C 도 된다). 이 창에서 켠 감시도 같이 꺼진다"""
 
@@ -311,7 +313,7 @@ def session(base_url, model, key, role):
 
 
 FIRST_SCREEN = """무엇을 확인할까요? 예: "10년 국채 호가 보여줘", "내 포지션", "미체결 있어?"
-AI 없이 즉시 조회: /quote KTB10  /positions  /orders  /account
+AI 없이 즉시 조회: /brief  /quote KTB10  /positions  /orders  /account
 명령은 /help, 끝내려면 /exit"""
 
 
@@ -361,11 +363,88 @@ def quick_visual(cmd, arg):
     return "\n".join(out + [screen.paint("  " + x, "dim") for x in basis_lines(msg)])
 
 
+BRIEF_SIGNALS = ("zn_tsmom", "ktb10_reversal")  # 일봉 검증 전략만 (5분봉, 스프레드 z 는 30초 이상 걸려 제외)
+
+
+def brief():
+    """/brief 아침 요약 (고도화 H, 12/10). LLM 없이 nhf 조회 결과만 줄로 정리한다. 주문하지 않는다.
+    한 조회가 실패해도 나머지는 보여 준다"""
+    from . import cli
+    run = lambda *a: cli.run(cli.build_parser().parse_args(list(a)))
+    now = datetime.now()
+    out = [f"아침 요약  {now:%m/%d}({'월화수목금토일'[now.weekday()]}) {now:%H:%M}  (LLM 없이 조회, 주문하지 않음)"]
+
+    def section(label, fn):
+        try:
+            lines = fn() or ["없음"]
+        except (Exception, SystemExit) as e:
+            lines = [f"조회 실패 ({type(e).__name__})"]
+        out.extend("  " + C.T.pad(label if i == 0 else "", 9) + ln for i, ln in enumerate(lines))
+
+    def account():
+        d, o = run("account", "domestic"), run("account", "overseas")
+        return [f"국내 예탁자산총액 {d.get('예탁자산총액') or 0:,.0f}원, 주문가능 {d.get('주문가능총액') or 0:,.0f}원",
+                f"해외 평가예탁총액 ${o.get('평가예탁총액') or 0:,.2f}, 미결제평가손익 ${o.get('미결제평가손익') or 0:,.2f}"]
+
+    def positions():
+        lines = []
+        for m in ("domestic", "overseas"):
+            for k, p in run("positions", m)["positions"].items():
+                if p.get("qty"):
+                    pnl = p.get("unrealized")
+                    money = "" if pnl is None else (f", 평가손익 {pnl:+,.0f}원" if m == "domestic"
+                                                    else f", 평가손익 {'+' if pnl >= 0 else '-'}${abs(pnl):,.2f}")
+                    lines.append(f"{C.short(k)} {'매수' if p['qty'] > 0 else '매도'} {abs(p['qty'])}계약, 평균 {p['avg']}{money}")
+        return lines or ["보유 포지션 없음"]
+
+    def pending():
+        live = [p for p in plans.all_plans() if p["status"] in ("pending", "active")]
+        state = "감시 켜짐" if plans.watch_alive() else "감시 꺼짐"
+        return [f"{p['id']} {p.get('name', '')} ({'승인됨' if p['status'] == 'active' else '승인 대기'}, {state})" for p in live]
+
+    def curve():
+        c = run("curve")
+        kr = ", ".join(f"{x['product']} {x['yield_pct']:.3f}%({x['yield_chg_bp']:+.1f}bp)" for x in c["kr"] if x.get("yield_pct"))
+        sp = c.get("kr_spread") or {}
+        us = ", ".join(f"{x['product']} {x['chg_ticks']:+.0f}틱" for x in c["us"] if x.get("chg_ticks") is not None)
+        return [kr, f"3-10년 {sp['3y10y']['bp']}bp, 10-30년 {sp['10y30y']['bp']}bp" if sp else "",
+                f"미국 전일 정산가 대비 {us}" if us else ""]
+
+    def signals():
+        names = list(BRIEF_SIGNALS)
+        try:
+            names += [x["name"] for x in run("strategy", "list")["strategies"] if x.get("origin") != "검증된 전략"]
+        except (Exception, SystemExit):
+            pass
+        lines = []
+        for n in names:
+            try:
+                g = run("strategy", "signal", n)
+            except (Exception, SystemExit) as e:
+                lines.append(f"{n}: 조회 실패 ({type(e).__name__})")
+                continue
+            raw = (g.get("target_position") or g.get("side") or "").split()
+            side = {"short": "매도", "sell": "매도", "long": "매수", "buy": "매수"}.get(raw[0] if raw else "", "신호 없음")
+            qty = f" {raw[1] if len(raw) > 1 else g.get('qty', 1)}계약" if side != "신호 없음" else ""
+            basis = g.get("as_of") or g.get("bar") or g.get("prev_day") or ""
+            basis = f"{basis[:4]}-{basis[4:6]}-{basis[6:]}" if len(basis) == 8 else basis
+            lines.append(f"{n}: {side}{qty} ({basis} 종가 기준" + (f", {g['for_session']} 장 진입)" if g.get("for_session") else ")"))
+        return lines
+
+    section("계좌", account)
+    section("잔고", positions)
+    section("조건부", pending)
+    section("커브", lambda: [x for x in curve() if x])
+    section("전략신호", signals)
+    out.append("  신호와 커브는 참고용이다. 주문하려면 말로 요청해 주문표(preview)를 먼저 만든다")
+    return "\n".join(out)
+
+
 NO_LLM = """말로 요청하려면 LLM 설정이 필요하다: {err}
 그 전에도 바로 조회할 수 있다: /quote KTB10, /positions, /orders, /account, /status, /dashboard"""
 
 
-COMMANDS = ("help", "order", "strategy", "watch", "quote", "positions", "orders", "account", "dashboard", "status", "exit", "quit")
+COMMANDS = ("help", "order", "strategy", "watch", "brief", "quote", "positions", "orders", "account", "dashboard", "status", "exit", "quit")
 # 기호 한 글자 + 명령 이름. Mac 한글 입력 상태에서 친 / 는 NFKC 로도 / 가 되지 않는 글자였다 ("/ help" 가 LLM 으로 감, 12/09 2회)
 CMD_RE = re.compile(r"[^\w\s]\s*(" + "|".join(COMMANDS) + r")(?:\s+(.*))?$", re.I)
 # / 없이 명령 이름만 들어온 입력. Mac 한글 입력 상태에서 / 가 화면에만 보이고 프로그램에는 "help" 로 들어왔다 (12/09 repr 확인).
@@ -445,6 +524,12 @@ def main():
                 elif cmd in ("quote", "positions", "orders", "account"):
                     a = arg.upper() if cmd == "quote" else arg
                     print((screen.color_on() and quick_visual(cmd, a)) or "  " + quick(cmd, a))
+                elif cmd == "brief":
+                    with screen.Waiting("조회 중"):
+                        text_out = brief()
+                    rows = text_out.split("\n")
+                    print("\n".join([screen.paint(rows[0], "accent", "bold"), *rows[1:-1], screen.paint(rows[-1], "dim")]))
+                    hint = "내 포지션 보여줘" if role == "trade" else None
                 elif cmd == "dashboard":
                     from . import dashboard
                     dashboard.main([])
@@ -518,7 +603,7 @@ def selfcheck():
     assert next_hint("trade", [{"args": ["quote", "KTB10"]}]) == "KTB10 5단계 호가 보여줘"
     assert next_hint("trade", [{"args": ["bars", "ZN"]}]) == "ZN 호가 보여줘"
     assert next_hint("trade", [{"args": ["plan", "add"]}]) == "/watch on" and next_hint("trade", [{"args": ["plan", "add"]}], True) is None
-    assert "AI 없이 즉시 조회" in FIRST_SCREEN
+    assert "AI 없이 즉시 조회" in FIRST_SCREEN and "/brief" in FIRST_SCREEN and slash_command("/brief") == ("brief", "")
     # 슬래시 명령 판정 (12/09 Mac 한글 입력)
     # LLM 전환 조건 (12/09)
     assert switchable(RuntimeError("LLM 서버 HTTP 429: quota")) and switchable(RuntimeError("LLM 서버에 연결하지 못함 (x): y"))

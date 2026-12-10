@@ -180,7 +180,7 @@ def agent_bar():
     return T.fg("┃", "accent") + " "
 
 
-DOCK = [("/quote KTB10", "시세"), ("/positions", "포지션"), ("/orders", "미체결"), ("/account", "계좌"), ("/help", ""), ("/exit", "")]
+DOCK = [("/brief", "요약"), ("/quote KTB10", "시세"), ("/positions", "포지션"), ("/orders", "미체결"), ("/account", "계좌"), ("/help", ""), ("/exit", "")]
 
 
 def dock(cols):
