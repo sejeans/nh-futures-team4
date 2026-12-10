@@ -3,6 +3,7 @@
 # 배너 오른쪽: 팀 전용 캐릭터(별 더듬이 로봇). 16x14 점을 반 칸 문자(▀ ▄)로 일곱 줄에 그린다
 import os
 import shutil
+import sys
 
 from . import theme as T
 
@@ -39,6 +40,16 @@ ROBOT_COLORS = {"P": "#FFC20E", "B": "#6B8AFF", "E": "#A982FF", "F": "#C9AEFF", 
 DEMO_SERIES = [3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 10, 9, 11, 12, 11, 13, 14]
 
 
+# Mac Terminal.app 에서만 배경색 칸과 터미널용 로봇을 쓴다. Windows 는 시험을 마친 기존 그림을 그대로 쓴다
+MAC = sys.platform == "darwin"
+
+
+def solid(color):
+    """꽉 찬 한 칸. █ 대신 배경색을 칠한 빈칸을 쓴다 (12/10: Mac Terminal.app 은 █ ▀ ▄ 를 글꼴 모양대로 그려
+    칸 위아래, 좌우에 틈이 생겨 배너와 로봇이 줄무늬로 보였다. 배경색은 칸 전체를 채운다)"""
+    return f"{T.ESC}{T.sgr(color, bg=True)}m {T.ESC}0m" if T.COLOR and MAC else T.fg("█", color)
+
+
 def letter_rows(word, gap=1):
     """ANSI Shadow 글자 여섯 줄. 앞면(█)은 줄마다 테마 그라데이션, 상자 문자는 그림자색"""
     face = T.grad(T.THEMES[T.THEME]["logo"], 6)
@@ -47,7 +58,7 @@ def letter_rows(word, gap=1):
         line = ""
         for i, ch in enumerate(word):
             for c in LETTERS[ch][r] + (" " * gap if i < len(word) - 1 else ""):
-                line += T.fg(c, face[r]) if c == "█" else T.fg(c, "shadow") if c in BOX else c
+                line += solid(face[r]) if c == "█" else T.fg(c, "shadow") if c in BOX else c
         out.append(line)
     return out
 
@@ -62,7 +73,7 @@ def halfblock(grid):
             if a is None and b is None:
                 s += " "
             elif a == b:
-                s += f"{T.ESC}{T.sgr(a)}m█{T.ESC}0m"
+                s += solid(a)
             elif b is None:
                 s += f"{T.ESC}{T.sgr(a)}m▀{T.ESC}0m"
             elif a is None:
@@ -73,8 +84,37 @@ def halfblock(grid):
     return out
 
 
+# 터미널용 로봇 (12/10). 한 칸 = 가로 1칸, 세로 점 2개 크기. 칸마다 한 색만 써서 배경색으로 꽉 채운다.
+# 반 칸 문자(▀)로 위아래 다른 색을 그리면 Mac Terminal.app 에서 그 칸에만 틈이 생겨 눈이 두 점으로 쪼개지고
+# 얼굴 가장자리가 계단처럼 보였다. q: 아래 반 칸 노랑(별), n: 아래 반 칸 흰색(입, 바탕은 얼굴색)
+ROBOT_CELLS = [
+    "..qPq......qPq..",
+    "...P........P...",
+    "...BBBBBBBBBB...",
+    "..BBFFFFFFFFBB..",
+    "EEBBFFWFFWFFBBEE",
+    ".EBBFFFnnFFFBBE.",
+    "...BBBBBBBBBB...",
+]
+
+
 def robot_rows():
-    return halfblock([[ROBOT_COLORS.get(c) for c in row] for row in ROBOT])
+    if not (T.COLOR and MAC):
+        return halfblock([[ROBOT_COLORS.get(c) for c in row] for row in ROBOT])
+    out = []
+    for row in ROBOT_CELLS:
+        line = ""
+        for c in row:
+            if c == ".":
+                line += " "
+            elif c == "q":
+                line += f"{T.ESC}{T.sgr(ROBOT_COLORS['P'])}m▄{T.ESC}0m"
+            elif c == "n":
+                line += f"{T.ESC}{T.sgr(ROBOT_COLORS['W'])};{T.sgr(ROBOT_COLORS['F'], bg=True)}m▄{T.ESC}0m"
+            else:
+                line += solid(ROBOT_COLORS[c])
+        out.append(line)
+    return out
 
 
 SPARK = "▁▂▃▄▅▆▇█"
