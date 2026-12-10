@@ -102,7 +102,7 @@ def build_parser():
     p.add_argument("--interval", type=float, default=0.2, help="시세 조회 간격 초 (기본 0.2)")
     p.add_argument("--once", action="store_true", help="한 번만 검사하고 끝냄")
     p.add_argument("--dry-run", action="store_true", help="전송 직전까지만 실행 (장 시간 검사는 결과에만 표시)")
-    p.add_argument("--no-notify", action="store_true", help="Windows 알림 끄기 (기본: 전송, 거부, 확인 필요 시 알림)")
+    p.add_argument("--no-notify", action="store_true", help="데스크톱 알림 끄기 (Windows, Mac. 기본: 전송, 거부, 확인 필요 시 알림)")
     p.add_argument("--ws", action="store_true",
                    help="실시간 시세(WebSocket)로 감시. 충족 시 REST 로 한 번 더 확인 후 전송. 끊기면 REST 조회로 대신한다")
     p = sub.add_parser("agent", help="LLM 에이전트 (사람용. Ollama, Claude, Gemini, OpenAI 등 OpenAI 호환 서버)")

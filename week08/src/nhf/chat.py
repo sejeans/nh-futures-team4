@@ -75,7 +75,8 @@ class Watch:
             time.sleep(0.2)
         active = sum(1 for p in plans.all_plans() if p["status"] == "active")
         return (f"감시를 켰다 (승인된 조건부 주문 {active}건). 조건이 맞으면 한도를 다시 검사한 뒤 전송하고 "
-                + ("Windows 알림을 띄운다. " if sys.platform == "win32" else "결과는 아래 기록 파일에 남는다 (Windows 가 아니라 알림은 없다). ")
+                + ("Windows 알림을 띄운다. " if sys.platform == "win32" else "Mac 알림을 띄운다. " if sys.platform == "darwin"
+                   else "결과는 아래 기록 파일에 남는다 (Windows, Mac 이 아니라 알림은 없다). ")
                 + f"끄려면 /watch off. 기록: {self.log.relative_to(core.HOME)}")
 
     def stop(self):
