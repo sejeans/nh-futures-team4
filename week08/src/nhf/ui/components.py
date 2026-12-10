@@ -183,10 +183,13 @@ def agent_bar():
 DOCK = [("/brief", "요약"), ("/quote KTB10", "시세"), ("/positions", "포지션"), ("/orders", "미체결"), ("/account", "계좌"), ("/help", ""), ("/exit", "")]
 
 
-def dock(cols):
+DOCK_BUILDER = [("/order", "주문 창으로"), ("/brief", "요약"), ("/help", ""), ("/exit", "")]
+
+
+def dock(cols, items=None):
     """입력칸 아래 한 줄 단축 명령. 창 폭을 넘는 항목은 뺀다"""
     out, used = T.fg("▸ ", "nh"), 2
-    for cmd, label in DOCK:
+    for cmd, label in (items or DOCK):
         item = "[" + T.fg(cmd, "accent", bold=True) + (" " + label if label else "") + "]"
         w = T.cells(item) + 2
         if used + w > cols - 1:

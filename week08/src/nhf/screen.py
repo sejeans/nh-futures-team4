@@ -2,8 +2,10 @@
 # 색, 배너, 표 같은 부품은 nhf/ui 에 있다. 이 파일은 대화창(chat.py)이 쓰는 이름을 그대로 내보낸다
 # 대화창에만 쓴다. JSON 한 줄을 출력하는 nhf 명령(에이전트용)은 꾸미지 않는다
 # 다음 질문 추천은 prompt_toolkit 이 있을 때만 쓴다 (uv run --extra agent nhf). 없거나 NHF_PLAIN_INPUT=1 이면 input()
+import json
 import os
 import re
+import shlex
 import sys
 import threading
 import time
@@ -80,12 +82,33 @@ def wrap(text, room):
     return "\n".join(out)
 
 
+def short_cmd(cmd):
+    """화면에 보이는 명령 줄에서 긴 JSON 인자를 줄인다 (12/10). 규칙 JSON 이 여러 줄을 차지했다.
+    기록(agent_log)에는 원문이 그대로 남는다. 예: nhf strategy check '{...}' → nhf strategy check (규칙 ktb10-rsi30-buy)"""
+    try:
+        parts = shlex.split(cmd)
+    except ValueError:
+        return cmd
+    out = []
+    for a in parts:
+        if a[:1] in "{[" and len(a) > 40:
+            try:
+                v = json.loads(a)
+            except ValueError:
+                v = None
+            out.append(f"(규칙 {v['name']})" if isinstance(v, dict) and v.get("name")
+                       else f"(주문 {len(v)}건)" if isinstance(v, list) else "(JSON)")
+        else:
+            out.append(shlex.quote(a))
+    return " ".join(out)
+
+
 class Waiting:
-    """LLM 을 기다리는 동안 캐릭터 스피너 '✧ [• ◡ •] ✦ 시장 데이터 분석 중… n초' 를 한 줄에 다시 그린다.
+    """LLM 을 기다리는 동안 캐릭터 스피너 '✧ [• ◡ •] ✦ 질문 확인 중… n초' 를 한 줄에 다시 그린다.
     답 본문은 '✦ NHF AGENT' 배지 아래 왼쪽 세로 막대(┃)를 붙여 명령 줄(시스템 기록)과 구분한다.
     터미널이 아니거나 색이 꺼져 있으면 스피너와 틀 없이 예전 출력 그대로"""
 
-    def __init__(self, label="시장 데이터 분석 중"):
+    def __init__(self, label="질문 확인 중"):
         self.label, self.t0, self.shown, self.badge = label, time.time(), False, False
         self.on = sys.stdout.isatty()
         self.lock, self.stop_ev, self.paused = threading.Lock(), threading.Event(), False
@@ -125,10 +148,12 @@ class Waiting:
     def out(self, text):
         """agent.turn 의 출력. '  $ nhf ...' 는 실행한 명령 줄, 나머지는 답 본문"""
         self._clear()
+        if text.startswith("  $ "):
+            self.label = step_label(text[4:])
         if not T.COLOR:  # 색이 없으면 기존 출력 그대로
             print(text)
         elif text.startswith("  $ "):
-            print("  " + T.fg("●", "ok") + " " + T.fg(text[4:], "sub"))
+            print("  " + T.fg("●", "ok") + " " + T.fg(T.fit(short_cmd(text[4:]), C.width() - 5), "sub"))
         else:
             self._body(text)
 
@@ -184,6 +209,33 @@ class Waiting:
 
 
 PLACEHOLDER = '무엇을 확인할까요? 예: "10년 국채 호가 보여줘", "내 포지션"'
+PLACEHOLDER_BUILDER = '전략을 말로 설명해 주세요. 예: "10년 국채, RSI 30 아래면 매수". 나가려면 /order'
+# 도구 실행 중 스피너 문구 (12/10: 무엇을 하든 "시장 데이터 분석 중"이었다)
+STEP = {"quote": "시세", "book": "호가", "bars": "봉", "positions": "잔고", "account": "예수금", "orders": "주문 내역",
+        "preview": "주문표", "close": "청산 주문표", "plan": "조건부 주문", "curve": "국채 커브", "status": "계좌 상태",
+        "symbols": "종목표", "submit": "주문 전송", "cancel": "주문 취소"}
+STRATEGY_STEP = {"check": "규칙 검사", "save": "규칙 저장", "backtest": "백테스트", "signal": "전략 신호", "list": "전략 목록", "schema": "규칙 형식"}
+
+
+def step_label(cmd):
+    """'nhf strategy backtest x' → '백테스트 결과 확인 중'"""
+    try:
+        parts = shlex.split(cmd)[1:]
+    except ValueError:
+        return "결과 확인 중"
+    name = (STRATEGY_STEP.get(parts[1]) if parts[:1] == ["strategy"] and len(parts) > 1 else STEP.get(parts[0] if parts else ""))
+    return f"{name} 결과 확인 중" if name else "결과 확인 중"
+
+
+def complete_cmd(typed, commands):
+    """/ 명령 자동 완성 (12/10). "/stra" 를 치면 남은 글자 "tegy" 를 회색으로 보여 주고 Tab 이나 → 로 채운다.
+    commands 순서가 우선순위다 (/s 는 /strategy 가 /status 보다 먼저)"""
+    if not typed.startswith("/") or " " in typed or len(typed) < 2:
+        return None
+    head = typed[1:].lower()
+    if head in commands:  # "/order" 는 이미 완성된 명령이다 ("/orders" 를 권하지 않는다)
+        return None
+    return next((c[len(head):] for c in commands if c.startswith(head) and c != head), None)
 
 
 class Prompt:
@@ -191,7 +243,7 @@ class Prompt:
     prompt_toolkit 이 있으면 다음 질문 추천을 회색으로 보여 주고 Tab 이나 → 로 채운다. 없으면 input() 에 위 가로줄만"""
 
     def __init__(self):
-        self.session, self.hint = None, None
+        self.session, self.hint, self.commands = None, None, ()
         if sys.stdin.isatty() and sys.stdout.isatty() and os.environ.get("NHF_PLAIN_INPUT") != "1":
             try:
                 from prompt_toolkit import PromptSession
@@ -205,6 +257,9 @@ class Prompt:
             class Hint(AutoSuggest):
                 def get_suggestion(self, buffer, document):
                     hint, typed = owner.hint or "", document.text
+                    rest = complete_cmd(typed, owner.commands)  # "/stra" → "tegy"
+                    if rest:
+                        return Suggestion(rest)
                     return Suggestion(hint[len(typed):]) if typed and hint.startswith(typed) and hint != typed else None
 
             kb = KeyBindings()
@@ -231,17 +286,17 @@ class Prompt:
     def rule(label=""):
         return C.rule(C.width(), label)
 
-    def read(self, label, hint=None, status=""):
+    def read(self, label, hint=None, status="", role="trade"):
         if not self.session:
             print(self.rule())
             return input(label)
         from prompt_toolkit.application import get_app
         from prompt_toolkit.formatted_text import ANSI
         self.hint = hint
-        bar = self.rule(status) + "\n" + C.dock(C.width())
+        bar = self.rule(status) + "\n" + C.dock(C.width(), C.DOCK_BUILDER if role == "builder" else C.DOCK)
         # 회색 글자는 입력 중에만 보인다. Enter 를 누른 뒤에도 남으면 빈 입력이 그 문장을 보낸 것처럼 보인다
         # (12/10: 추천만 보이는 상태에서 Enter 를 세 번 눌렀는데 답이 없어 무반응으로 보였다)
-        shown = ANSI(T.fg(hint + "   (Tab)", "sub") if hint else T.fg(PLACEHOLDER, "sub"))
+        shown = ANSI(T.fg(hint + "   (Tab)", "sub") if hint else T.fg(PLACEHOLDER_BUILDER if role == "builder" else PLACEHOLDER, "sub"))
         while True:
             text = self.session.prompt(ANSI(self.rule() + "\n" + T.fg(label, "accent", bold=True)),
                                        placeholder=lambda: "" if get_app().is_done else shown,
@@ -253,6 +308,16 @@ class Prompt:
 
 
 def selfcheck():
+    rule = '{"name": "ktb10-rsi30-buy", "symbol": "KTB10", "indicators": [{"type": "rsi", "ref": "rsi"}]}'
+    assert short_cmd("nhf strategy check " + shlex.quote(rule)) == "nhf strategy check (규칙 ktb10-rsi30-buy)"
+    legs = json.dumps([{"symbol": "KTB3", "side": "buy", "qty": 3}, {"symbol": "KTB10", "side": "sell", "qty": 1}])
+    assert short_cmd("nhf preview --legs " + shlex.quote(legs) + " --reason 'a b'") == "nhf preview --legs (주문 2건) --reason 'a b'"
+    assert short_cmd("nhf quote KTB10") == "nhf quote KTB10"
+    cmds = ("strategy", "status", "quote", "brief", "orders", "order")
+    assert complete_cmd("/stra", cmds) == "tegy" and complete_cmd("/st", cmds) == "rategy" and complete_cmd("/sta", cmds) == "tus"
+    assert complete_cmd("/strategy", cmds) is None and complete_cmd("/q KTB", cmds) is None and complete_cmd("stra", cmds) is None
+    assert complete_cmd("/order", cmds) is None and complete_cmd("/ord", cmds) == "ers"
+    assert step_label("nhf strategy backtest x --reject 'a<1'") == "백테스트 결과 확인 중" and step_label("nhf quote ZN") == "시세 결과 확인 중"
     keep_c, keep_t = T.COLOR, T.THEME
     try:
         T.COLOR = False

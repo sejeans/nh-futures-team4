@@ -457,7 +457,7 @@ def describe_cond(c, inds):
 def describe(r):
     """규칙 JSON 을 사람이 읽는 문장 목록으로. 날짜는 체결일(오늘) 기준 (run 의 체결 규칙: 전일 종가 신호 → 오늘 시가 체결)"""
     inds = r.get("indicators") or []
-    lines = [f"대상: {r.get('symbol')} 일봉, {r.get('qty', 1)}계약. 날짜는 주문이 체결되는 날(오늘) 기준"]
+    lines = [f"대상: {r.get('symbol')} 일봉, {r.get('qty', 1)}계약. 날짜는 주문이 체결되는 날(오늘) 기준입니다"]
     for side, ko in (("long", "매수"), ("short", "매도")):
         d = r.get(side)
         if not d:
@@ -477,7 +477,7 @@ def describe(r):
     if not any((r.get(s) or {}).get("exit") for s in ("long", "short")) and not hb:
         lines.append("청산 조건 없음: 손절, 익절, 반대 방향 진입 신호로만 청산")
     span = f"{r['start']}부터 " if r.get("start") else "처음부터 "
-    lines.append(f"학습 구간: {span}{r.get('test_start')} 전까지. 시험 구간({r.get('test_start')}부터)은 --test 로만 연다")
+    lines.append(f"학습 구간: {span}{r.get('test_start')} 전까지. 시험 구간({r.get('test_start')}부터)은 따로 요청할 때만 엽니다")
     return lines
 
 

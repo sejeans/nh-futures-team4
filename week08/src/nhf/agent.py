@@ -74,7 +74,7 @@ BUILDER_APPROVAL = {("strategy", "save")}
 TRADE_REDIRECT = {("strategy", "save"): "전략 저장은 전략 만들기 창(nhf agent --builder)에서 한다. 사용자에게 그 창에서 만들도록 안내한다",
                   ("strategy", "check"): "규칙 작성과 검사는 전략 만들기 창(nhf agent --builder)에서 한다. 사용자에게 그 창을 안내한다"}
 
-SYSTEM_KO = """너는 NH선물 모의 거래 계좌를 다루는 보조자다. 사용자의 요청을 nhf 도구로 처리하고 한국어로 짧게 답한다.
+SYSTEM_KO = """너는 NH선물 모의 거래 계좌를 다루는 보조자다. 사용자의 요청을 nhf 도구로 처리하고 한국어 존댓말(합니다체)로 짧게 답한다. 조회 결과는 질문에 필요한 수치만 5줄 이내로 쓰고, 같은 내용을 반복하지 않는다.
 규칙
 - 시세, 잔고, 한도는 추측하지 말고 nhf 로 조회한다. 숫자는 도구 결과에 있는 것만 말한다.
 - 주문은 preview 로 주문표를 만들고, 결과(종목, 방향, 수량, 가격, 예상 금액, 문제점)를 사용자에게 보여 준 뒤 동의를 받는다.
@@ -94,7 +94,7 @@ nhf 도움말
 """
 
 
-SYSTEM_BUILDER_KO = """너는 NH선물 모의 계좌 도구 nhf 의 전략 만들기 보조자다. 사용자와 대화해 일봉 매매 규칙을 JSON 으로 만들고 검증한다. 한국어로 짧게 답한다.
+SYSTEM_BUILDER_KO = """너는 NH선물 모의 계좌 도구 nhf 의 전략 만들기 보조자다. 사용자와 대화해 일봉 매매 규칙을 JSON 으로 만들고 검증한다. 한국어 존댓말(합니다체)로 짧게 답한다.
 주문은 하지 않는다. 주문, 잔고, 조건부 주문 요청에는 주문 창(nhf agent)에서 하라고 안내한다.
 절차
 1. 종목과 진입 조건이 요청에 있으면 즉시 규칙 JSON 을 작성한다. 종목이나 진입 조건이 없을 때만 묻는다.
@@ -295,7 +295,7 @@ def _leg_line(leg, typed_price):
     if leg.get("notional"):
         s += f", 예상 금액 {leg['notional']:,} {leg.get('currency', '')}"
     if typed_price:
-        s += "\n  ⚠ 이 가격은 LLM 이 명령에 직접 넣은 값이다. 사용자가 말한 가격이 맞는지 확인"
+        s += "\n  ⚠ 이 가격은 LLM 이 명령에 직접 넣은 값입니다. 말씀하신 가격이 맞는지 확인해 주세요"
     return s
 
 
@@ -321,7 +321,7 @@ def approval_text(args):
         if args[0] == "submit":
             p = core._ticket_path(args[1])
             if not p.exists():
-                return "  주문표가 없다 (만료, 사용됨, 또는 잘못된 번호). 실행해도 거부된다"
+                return "  주문표가 없습니다 (만료, 사용됨, 또는 잘못된 번호). 실행해도 거부됩니다"
             t = json.loads(p.read_text(encoding="utf-8"))
             left = round(t["until"] - time.time())
             return "\n".join([f"  [{core.ACCOUNT_LABEL}]"] + [_leg_line(l, l.get("price_source") != "최우선 호가") for l in t["legs"]] + [f"  사유: {t['reason']} / 남은 시간 {left}초"])
@@ -356,12 +356,10 @@ def rule_text(args):
     from .strategies import user
     r = user.check(args[2]) if len(args) > 2 else {"ok": False, "errors": ["규칙 없음"]}
     if not r["ok"]:
-        return "  규칙 검사 실패: " + "; ".join(r["errors"][:3]) + " (실행해도 거부된다)"
+        return "  규칙 검사 실패: " + "; ".join(r["errors"][:3]) + " (실행해도 거부됩니다)"
     body = user._load(args[2])
-    side = {d: ("있음" if body.get(d) else "없음") for d in ("long", "short")}
-    return (f"  [전략 저장] {r['name']} / {r['product']} 일봉 / 매수 진입 {side['long']}, 매도 진입 {side['short']}\n"
-            f"  지표 {', '.join(i['type'] for i in body.get('indicators', [])) or '없음'} / 손절 {body.get('stop_loss')} / 익절 {body.get('take_profit')}"
-            f" / 보유 봉 {body.get('hold_bars')} / 시험 시작 {r['test_start']}\n"
+    # 손절, 익절, 보유 봉은 아래 규칙 문장에 있어 원본 값({'ticks': 40}, None)은 보여 주지 않는다 (12/10)
+    return (f"  [전략 저장] {r['name']} / {r['product']} 일봉 / 지표 {', '.join(i['type'] for i in body.get('indicators', [])) or '없음'}\n"
             + "\n".join("    " + ln for ln in r["rule_text"]) + _test_seen_warning(r["name"]))
 
 
@@ -374,7 +372,7 @@ def _test_seen_warning(name):
     fam = user.family(name)
     n = sum(1 for ln in user.TEST_LOG.read_text(encoding="utf-8").splitlines()
             if ln.strip() and json.loads(ln).get("family") == fam)
-    return (f"\n  ⚠ 이 규칙 계열({fam})의 시험 구간을 {n}회 열었다. 시험 구간을 본 뒤 수정한 규칙은 그 구간으로 검증할 수 없다"
+    return (f"\n  ⚠ 이 규칙 계열({fam})의 시험 구간을 {n}회 열었습니다. 시험 구간을 본 뒤 수정한 규칙은 그 구간으로 검증할 수 없습니다"
             if n else "")
 
 
@@ -689,9 +687,9 @@ def declined_note(calls):
     names = [" ".join(c["args"][:2] if c["args"][0] in ("plan", "strategy") else c["args"][:1]) for c in calls if c.get("declined")]
     if not names:
         return ""
-    tail = (". 주문은 전송되지 않았다" if {"submit", "plan approve"} & set(names) else
-            ". 규칙은 저장되지 않았다" if "strategy save" in names else ". 주문은 취소되지 않았다")
-    return chr(10) * 2 + f"[nhf] 사용자가 승인하지 않아 실행되지 않았다: {', '.join(names)}{tail}"
+    tail = (". 주문은 전송되지 않았습니다" if {"submit", "plan approve"} & set(names) else
+            ". 규칙은 저장되지 않았습니다" if "strategy save" in names else ". 주문은 취소되지 않았습니다")
+    return chr(10) * 2 + f"[nhf] 승인하지 않아 실행되지 않았습니다: {', '.join(names)}{tail}"
 
 
 RESULT_MAX = 6000  # 모델에 넘기는 도구 결과 글자 수 상한
@@ -827,7 +825,7 @@ def selfcheck():
     assert "--count COUNT" in run_nhf(["bars", "KTB3", "10"])["usage"]          # 하위 명령 사용법을 붙인다
     assert run_nhf(["watch"])["ok"] is False                                  # 끝나지 않는 명령 차단
     assert run_nhf(["submit", "abc"], ask=lambda _: "n")["error"] == "사용자가 실행을 거절했다"
-    assert "주문은 전송되지 않았다" in declined_note([{"args": ["submit", "c81762d9"], "ok": False, "declined": True}])
+    assert "주문은 전송되지 않았습니다" in declined_note([{"args": ["submit", "c81762d9"], "ok": False, "declined": True}])
     assert declined_note([{"args": ["preview", "buy"], "ok": True}]) == "" and "plan approve" in declined_note([{"args": ["plan", "approve", "x"], "declined": True}])
     assert run_nhf(["plan", "approve", "abc"], ask=lambda _: "n")["error"] == "사용자가 실행을 거절했다"
     assert run_nhf(["cancel"], ask=lambda _: 1 / 0)["error"] == "명령 형식 오류"  # 형식 오류면 승인을 묻지 않는다
@@ -895,7 +893,7 @@ def selfcheck():
     for _, ex in COMMANDS_EN:  # 영어 명령 요약이 실제 명령과 어긋나면 실패
         with contextlib.redirect_stderr(io.StringIO()):
             cli.build_parser().parse_args(shlex.split(ex))
-    assert "주문표가 없다" in approval_text(["submit", "zzzz9999"])
+    assert "주문표가 없습니다" in approval_text(["submit", "zzzz9999"])
     assert "⚠" in _leg_line({"symbol": "A", "side": "buy", "qty": 1, "type": "limit", "price": 1}, True)
     assert "Korean" in system_prompt("en") and "nhf 도움말" in system_prompt("ko")
     # 같은 형식 오류를 반복하는 가짜 LLM: 3회째에 프로그램이 끊어야 한다
