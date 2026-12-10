@@ -132,6 +132,34 @@ COND_RE = re.compile(r"이하|이상|넘으면|되면|오면|떨어지면|오르
 PREVIEW_ONLY_RE = re.compile(r"미리\s*보|주문표|전송\s*(?:하지|말|전)|보내지\s*마|안\s*보내")
 
 
+def next_open_day(start, now):
+    """다음 개장일. 평일이고 아직 start 전이면 오늘, 아니면 다음 평일 (공휴일은 확인하지 않는다)"""
+    from datetime import timedelta
+    if now.weekday() < 5 and f"{now:%H:%M}" < start:
+        return now.date()
+    day = now.date() + timedelta(days=1)
+    while day.weekday() >= 5:
+        day += timedelta(days=1)
+    return day
+
+
+MARKET_PRODUCT = "KTB10"  # 하단 상태 줄의 국내 장 시간 기준 (국채선물 09:00~15:45). 코드는 월물이 바뀌면 달라져 상품명으로 찾는다
+
+
+def market_line(now=None):
+    """하단 상태 줄의 국내 장 상태 (12/11, stocksTUI 의 'NYSE: Closed (Opens Tue 08:30)' 참고).
+    열림이면 마감 시각, 닫힘이면 다음 개장 시각. 입력 줄을 그릴 때마다 다시 계산한다. 공휴일은 확인하지 않는다"""
+    now = now or datetime.now()
+    sym = next((v for v in core.SYMBOLS.values() if v.get("product") == MARKET_PRODUCT), {})
+    h = re.fullmatch(r"(\d\d:\d\d)~(\d\d:\d\d)", sym.get("hours", "").replace(" ", ""))
+    start, end = h.groups() if h else watch.DOMESTIC_HOURS
+    if now.weekday() < 5 and start <= f"{now:%H:%M}" < end:
+        return f"국내장 열림 ~{end}"
+    day = next_open_day(start, now)
+    when = "오늘" if day == now.date() else f"{day:%m/%d}({'월화수목금토일'[day.weekday()]})"
+    return f"국내장 닫힘, {when} {start} 개장"
+
+
 def closed_reply(text, now=None):
     """지금 바로 내는 국내 주문 요청인데 장이 닫혀 있으면 LLM 을 부르지 않고 안내문을 돌려준다. 아니면 None.
     12/06(일) 밤 시험: 미리보기, 동의, 확인 창까지 세 번 입력한 뒤에야 거래소가 "개장전"으로 거부했다.
@@ -148,12 +176,7 @@ def closed_reply(text, now=None):
     names = ", ".join(core.SYMBOLS[c]["name"] for c in shut)
     hours = {core.SYMBOLS[c].get("hours") or "~".join(watch.DOMESTIC_HOURS) for c in shut}
     start = min(h.replace(" ", "").split("~")[0] for h in hours)
-    day = now.date() if now.weekday() < 5 and f"{now:%H:%M}" < start else None
-    if day is None:
-        from datetime import timedelta
-        day = now.date() + timedelta(days=1)
-        while day.weekday() >= 5:
-            day += timedelta(days=1)
+    day = next_open_day(start, now)
     wd = "월화수목금토일"[day.weekday()]
     # 예시는 사용자가 말한 종목, 방향, 수량을 그대로 쓴다 (12/06 평가: KTB10 매도를 물었는데 KTB3 매수 예시가 나왔다)
     prod, qty = core.SYMBOLS[shut[0]].get("product", shut[0]), (p["qty"] or [1])[0]
@@ -386,7 +409,12 @@ def brief():
     """/brief 아침 요약 (고도화 H, 12/10). LLM 없이 nhf 조회 결과만 줄로 정리한다. 주문하지 않는다.
     한 조회가 실패해도 나머지는 보여 준다"""
     from . import cli
-    run = lambda *a: cli.run(cli.build_parser().parse_args(list(a)))
+    cache = {}
+
+    def run(*a):  # 한눈에 줄과 아래 구역이 같은 조회를 쓴다. 한 번만 부른다
+        if a not in cache:
+            cache[a] = cli.run(cli.build_parser().parse_args(list(a)))
+        return cache[a]
     now = datetime.now()
     out = [f"아침 요약  {now:%m/%d}({'월화수목금토일'[now.weekday()]}) {now:%H:%M}  (LLM 없이 조회, 주문하지 않음)"]
 
@@ -447,11 +475,30 @@ def brief():
             lines.append(f"{n}: {side}{qty} ({basis} 종가 기준" + (f", {g['for_session']} 장 진입)" if g.get("for_session") else ")"))
         return lines
 
+    def glance():
+        """맨 위 한 줄 (12/11, ticker 의 요약 줄 참고): 보유 종목 수와 평가손익, 조건부 주문 수, 국내장 상태"""
+        held, pnl = 0, {}
+        for m in ("domestic", "overseas"):
+            for p in run("positions", m)["positions"].values():
+                if p.get("qty"):
+                    held += 1
+                    if p.get("unrealized") is not None:
+                        pnl[m] = pnl.get(m, 0) + p["unrealized"]
+        money = ", ".join((f"국내 {v:+,.0f}원" if m == "domestic" else f"해외 {'+' if v >= 0 else '-'}${abs(v):,.2f}")
+                          for m, v in pnl.items())
+        live = sum(1 for p in plans.all_plans() if p["status"] in ("pending", "active"))
+        head = f"보유 {held}종목" + (f" (평가손익 {money})" if money else "") if held else "보유 포지션 없음"
+        return [f"{head}, 조건부 주문 {live}건", market_line(now)]  # 좁은 창에서 줄이 넘어가지 않게 두 줄
+
     section("계좌", account)
     section("잔고", positions)
     section("조건부", pending)
     section("커브", lambda: [x for x in curve() if x])
     section("전략신호", signals)
+    rest = out[1:]
+    del out[1:]
+    section("한눈에", glance)
+    out.extend(rest)
     out.append("  신호와 커브는 참고용입니다. 주문하려면 말로 요청해 주문표(preview)를 먼저 만드세요")
     return "\n".join(out)
 
@@ -521,7 +568,7 @@ def main():
     try:
         while True:
             print()
-            status = " · ".join([f"{LABEL[role]} 창", "감시 켜짐" if w.on() else "감시 꺼짐"])
+            status = " · ".join([f"{LABEL[role]} 창", market_line(), "감시 켜짐" if w.on() else "감시 꺼짐"])
             text = ui.read("❯ " if role == "trade" else f"[{LABEL[role]}] ❯ ", hint, status, role).strip()
             if not text:  # 빈 Enter: 같은 추천을 다시 보여 준다
                 continue
@@ -580,11 +627,18 @@ def main():
             while True:
                 try:
                     with screen.Waiting("규칙 검토 중" if role == "builder" else "질문 확인 중") as wait:
+                        cfg["on_result"] = wait.result  # 명령 줄 아래 결과 한 줄 요약
                         cfg["on_text"] = wait.delta  # 클라우드 LLM 이면 답을 만들어지는 대로 보여 준다 (NHF_STREAM=0 으로 끈다)
                         m = agent.turn(cfg, messages, text, ask=wait.ask, out=wait.out)
                     break
-                except KeyboardInterrupt:
-                    raise
+                except KeyboardInterrupt:  # 답을 기다리는 중 Ctrl+C: 이 요청만 멈추고 대화창은 유지한다 (12/11). 입력 줄에서 누르면 종료
+                    ran_tool = any(x["role"] == "tool" for x in messages[before:])
+                    del messages[before:]
+                    print()
+                    print("  " + C.face_warn("요청을 중단했습니다." + (" 실행한 명령이 있었습니다. 주문이었다면 /orders 로 확인해 주세요"
+                                                                     if ran_tool else ""), "warn"))
+                    m = None
+                    break
                 except Exception as e:  # LLM 서버 시간 초과, 연결 끊김: 이 요청만 실패로 두고 대화창은 유지한다
                     ran_tool = any(x["role"] == "tool" for x in messages[before:])
                     del messages[before:]  # 답을 못 받은 요청은 기록에서 뺀다
@@ -621,6 +675,10 @@ def main():
 
 
 def selfcheck():
+    # 하단 상태 줄 장 상태 (12/11): 금 16:30 은 다음 월요일, 월 08:00 은 오늘 개장
+    assert market_line(datetime(2026, 12, 11, 10, 0)) == "국내장 열림 ~15:45"
+    assert market_line(datetime(2026, 12, 11, 16, 30)) == "국내장 닫힘, 12/14(월) 09:00 개장"
+    assert market_line(datetime(2026, 12, 14, 8, 0)) == "국내장 닫힘, 오늘 09:00 개장"
     assert slash_command("/help[") == ("help", "") and slash_command("/quote; KTB10")[0] == "quote"
     # 다음 질문 추천: 주문 동의는 추천하지 않는다 (12/10)
     assert next_hint("trade", []) and next_hint("builder", []) is None

@@ -771,6 +771,8 @@ def turn(cfg, messages, user_text, ask=input, out=print):
                 failed[k] = failed.get(k, 0) + 1
                 if failed[k] >= 2:
                     result = {**result, "stop": "같은 명령이 두 번 실패했다. 다시 호출하지 말고 사용자에게 오류를 설명하라"}
+            if cfg.get("on_result"):  # 대화창: 명령 줄 아래 결과 한 줄 요약 (12/11). LLM 에 보내는 내용은 그대로
+                cfg["on_result"](args, result)
             text = json.dumps(result, ensure_ascii=False, default=str)
             cfg["seen"] = cfg.get("seen", "") + text  # 이후 submit, approve, cancel 번호 검사용
             messages.append({"role": "tool", "tool_call_id": c.get("id", ""), "name": "nhf", "content": fit_result(result, text)})

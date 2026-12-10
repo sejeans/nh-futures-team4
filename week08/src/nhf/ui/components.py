@@ -169,7 +169,7 @@ def face_warn(text, role="err"):
 
 def spinner(i, label, secs):
     f = SPIN[(i // 4) % 2]
-    return T.fg(f[0], "pink") + T.fg(f[1:-1], "accent", bold=True) + T.fg(f[-1], "gold") + " " + T.fg(f"{label}… {secs:.0f}초", "sub")
+    return T.fg(f[0], "pink") + T.fg(f[1:-1], "accent", bold=True) + T.fg(f[-1], "gold") + " " + T.fg(f"{label}… {secs:.0f}초", "sub") + T.fg("  Ctrl+C 중단", "sub")
 
 
 def agent_badge():

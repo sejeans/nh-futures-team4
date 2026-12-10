@@ -103,6 +103,86 @@ def short_cmd(cmd):
     return " ".join(out)
 
 
+def _num(v):
+    """숫자를 짧게: 정수면 소수점 없이, 아니면 필요한 자리까지 (ZN 1/64 틱 0.078125 도 그대로)"""
+    v = round(float(v), 6)
+    return f"{v:,.0f}" if v == int(v) else f"{v:,.6f}".rstrip("0")
+
+
+def _px(code, v):
+    """가격: 호가 단위 자릿수에 맞춘다 (KTB10 0.01 → -0.20). ZN 처럼 1/64 틱은 _num 그대로"""
+    from . import core
+    tick = core.SYMBOLS.get(code, {}).get("tick")
+    if tick and round(tick, 4) == tick:
+        d = len(f"{tick:.4f}".rstrip("0").split(".")[1])
+        return f"{float(v):,.{d}f}"
+    return _num(v)
+
+
+def _sym(code):
+    from . import core
+    return core.SYMBOLS.get(code, {}).get("product", code)
+
+
+def _hm(t):
+    t = str(t)
+    return f"{t[:2]}:{t[2:4]}" if len(t) >= 4 else t
+
+
+def result_line(args, result):
+    """명령 줄 아래 '⎿' 한 줄 요약 (12/11, Claude Code 방식). 답의 숫자가 도구 결과에서 나왔다는 것을 화면에 보여 준다.
+    도구 결과(JSON)만 보고 프로그램이 만든다. 모르는 명령이면 None (줄을 그리지 않는다)"""
+    if not isinstance(args, list) or not args:
+        return None
+    cmd = args[0]
+    if isinstance(result, dict) and result.get("ok") is False:
+        return None if result.get("error", "").startswith("사용자가 실행을 거절") else f"오류: {result.get('error', '')}"
+    try:
+        if cmd == "quote" and isinstance(result, list):
+            parts = []
+            for q in result:
+                last, prev = q.get("last"), q.get("prev_settle")
+                c = q.get("symbol")
+                chg = f" ({'+' if last - prev >= 0 else ''}{_px(c, last - prev)})" if last is not None and prev else ""
+                parts.append(f"{_sym(c)} {_px(c, last) if last is not None else '-'}{chg}")
+            return ", ".join(parts)
+        if cmd == "bars" and isinstance(result, list) and result:
+            ts = sorted((b.get("ref_dt", ""), str(b.get("exch_tm", ""))) for b in result)
+            (d0, t0), (d1, t1) = ts[0], ts[-1]
+            day = lambda d: f"{d[4:6]}/{d[6:8]}" if len(d) == 8 else d
+            span = f"{day(d0)} {_hm(t0)}~{_hm(t1)}" if d0 == d1 else f"{day(d0)}~{day(d1)}"
+            return f"봉 {len(result)}개, {span}"
+        if cmd == "book" and isinstance(result, dict) and result.get("levels"):
+            top = result["levels"][0]
+            c = result.get("symbol")
+            return (f"{_sym(c)} 매도 {_px(c, top['ask'])} / 매수 {_px(c, top['bid'])}, "
+                    f"전체 잔량 {_num(result.get('total_ask_qty', 0))} / {_num(result.get('total_bid_qty', 0))}")
+        if cmd == "positions" and isinstance(result, dict):
+            pos = result.get("positions") or {}
+            if not pos:
+                return "보유 없음"
+            return ", ".join(f"{_sym(c)} {_num(p.get('qty', 0))}계약 (평균 {_num(p.get('avg', 0))}, 평가 {'+' if p.get('unrealized', 0) >= 0 else ''}{_num(p.get('unrealized', 0))})"
+                             for c, p in pos.items())
+        if cmd == "account" and isinstance(result, dict):
+            cur = result.get("currency", "")
+            keys = [k for k in ("평가예탁총액", "예탁자산총액", "주문가능총액", "인출가능금액", "미결제평가손익", "총손익") if k in result]
+            return ", ".join(f"{k} {_num(result[k])}" for k in keys) + (f" {cur}" if cur else "") if keys else None
+        if cmd == "orders" and isinstance(result, list):
+            return f"오늘 주문 {len(result)}건"
+        if cmd == "plan" and isinstance(result, dict) and "plans" in result:
+            return f"조건부 주문 {len(result['plans'])}건, 감시 {'켜짐' if result.get('watch_running') else '꺼짐'}"
+        if cmd in ("preview", "close") and isinstance(result, dict) and result.get("ticket_id"):
+            n = len(result.get("problems") or [])
+            return f"주문표 {result['ticket_id']} 발급, {f'문제 {n}건' if n else '문제 없음'} (아직 전송 안 함)"
+        if cmd == "curve" and isinstance(result, dict) and result.get("kr_spread"):
+            sp = result["kr_spread"]
+            return ", ".join(f"{k.replace('y', '년 ', 1).replace('y', '년').replace('년 ', '-', 1)} {float(v['bp']):.1f}bp"
+                             for k, v in sp.items())
+    except (TypeError, ValueError, KeyError, AttributeError):
+        return None
+    return None
+
+
 class Waiting:
     """LLM 을 기다리는 동안 캐릭터 스피너 '✧ [• ◡ •] ✦ 질문 확인 중… n초' 를 한 줄에 다시 그린다.
     답 본문은 '✦ NHF AGENT' 배지 아래 왼쪽 세로 막대(┃)를 붙여 명령 줄(시스템 기록)과 구분한다.
@@ -139,7 +219,7 @@ class Waiting:
             with self.lock:
                 if self.paused:
                     continue
-                s = C.spinner(i, self.label, time.time() - self.t0) if T.COLOR else f"  . {self.label}… {time.time() - self.t0:.0f}초"
+                s = C.spinner(i, self.label, time.time() - self.t0) if T.COLOR else f"  . {self.label}… {time.time() - self.t0:.0f}초 (Ctrl+C 중단)"
                 sys.stdout.write("\r  " + s)
                 sys.stdout.flush()
                 self.shown = True
@@ -156,6 +236,18 @@ class Waiting:
             print("  " + T.fg("●", "ok") + " " + T.fg(T.fit(short_cmd(text[4:]), C.width() - 5), "sub"))
         else:
             self._body(text)
+
+    def result(self, args, result):
+        """agent.turn 이 명령을 실행한 뒤 부른다. 명령 줄 아래에 결과 한 줄 요약을 그린다"""
+        line = result_line(args, result)
+        if not line:
+            return
+        self._clear()
+        if not T.COLOR:
+            print(f"    -> {line}")
+        else:
+            role = "err" if line.startswith("오류:") else "sub"
+            print("    " + T.fg("⎿ " + T.fit(line, C.width() - 7), role))
 
     def _body(self, text):
         if not self.badge:
@@ -308,6 +400,11 @@ class Prompt:
 
 
 def selfcheck():
+    # 명령 결과 한 줄 요약 (12/11): 호가 단위 자릿수, 거절은 줄 없음, 모르는 명령은 줄 없음
+    assert result_line(["quote", "KTB10"], [{"symbol": "A676C000", "last": 109.95, "prev_settle": 110.15}]) == "KTB10 109.95 (-0.20)"
+    assert result_line(["positions", "domestic"], {"positions": {}}) == "보유 없음"
+    assert result_line(["submit", "x"], {"ok": False, "error": "사용자가 실행을 거절했다"}) is None
+    assert result_line(["describe"], {}) is None
     rule = '{"name": "ktb10-rsi30-buy", "symbol": "KTB10", "indicators": [{"type": "rsi", "ref": "rsi"}]}'
     assert short_cmd("nhf strategy check " + shlex.quote(rule)) == "nhf strategy check (규칙 ktb10-rsi30-buy)"
     legs = json.dumps([{"symbol": "KTB3", "side": "buy", "qty": 3}, {"symbol": "KTB10", "side": "sell", "qty": 1}])
