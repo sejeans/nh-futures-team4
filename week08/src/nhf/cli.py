@@ -185,8 +185,8 @@ def run(a):
         return strategies.run(a.action, a.name, a.fresh, a.test, a.reject)
     if c == "selfcheck":
         from . import agent, chat, curve, describe, strategies
-        from . import confirm, intent, notify
-        return {"ok": True, "result": [chat.selfcheck(), core.selfcheck(), plans.selfcheck(), watch.selfcheck(), agent.selfcheck(), notify.selfcheck(), intent.selfcheck(), confirm.selfcheck(), strategies.selfcheck(), curve.selfcheck(), describe.selfcheck(), stream.selfcheck()]}
+        from . import confirm, intent, notify, screen
+        return {"ok": True, "result": [chat.selfcheck(), core.selfcheck(), plans.selfcheck(), watch.selfcheck(), agent.selfcheck(), notify.selfcheck(), intent.selfcheck(), confirm.selfcheck(), strategies.selfcheck(), curve.selfcheck(), describe.selfcheck(), stream.selfcheck(), screen.selfcheck()]}
     raise ValueError(c)
 
 

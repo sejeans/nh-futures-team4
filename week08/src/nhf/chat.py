@@ -19,7 +19,8 @@ import time
 import unicodedata
 from datetime import datetime
 
-from . import agent, core, plans, watch
+from . import agent, core, plans, screen, watch
+from .ui import components as C
 
 LABEL = {"trade": "주문", "builder": "전략"}
 # 주문 창에서 이런 말이 나오면 전략 만들기 창으로 넘긴다 ("검증된 전략 뭐 있어", "전략 신호" 는 넘기지 않는다)
@@ -306,9 +307,57 @@ def session(base_url, model, key, role):
     return cfg, [{"role": "system", "content": agent.system_prompt("ko", role)}]
 
 
-FIRST_SCREEN = """NH선물 모의투자{env}
-무엇을 확인할까요? 예: "10년 국채 호가 보여줘", "내 포지션", "미체결 있어?"
+FIRST_SCREEN = """무엇을 확인할까요? 예: "10년 국채 호가 보여줘", "내 포지션", "미체결 있어?"
+AI 없이 즉시 조회: /quote KTB10  /positions  /orders  /account
 명령은 /help, 끝내려면 /exit"""
+
+
+def next_hint(role, calls, watching=False):
+    """다음 질문 추천 (규칙 기반, LLM 호출 없음, 12/10). 주문 동의 문장("응, 보내줘")은 추천하지 않는다:
+    Tab 한 번으로 주문에 동의하는 실수를 막는다. calls 는 직전 요청에서 실행한 nhf 명령 목록"""
+    if role != "trade":
+        return None
+    if not calls:
+        return "10년 국채 호가 보여줘"
+    args = calls[-1].get("args") or []
+    head = args[0] if args else ""
+    if head in ("quote", "book") and len(args) > 1:
+        return f"{args[1]} 5분봉 최근 흐름 보여줘" if head == "book" else f"{args[1]} 5단계 호가 보여줘"
+    if head in ("preview", "close", "submit", "cancel"):
+        return None
+    if head == "plan":
+        return None if watching else "/watch on"
+    if head == "bars" and len(args) > 1:
+        return f"{args[1]} 호가 보여줘"
+    return {"positions": "미체결 주문 있어?", "orders": "내 포지션 보여줘", "account": "내 포지션 보여줘"}.get(head)
+
+
+def banner_info(model, base_url, env):
+    return {"model": model, "env": env, "path": os.getcwd().replace(os.path.expanduser("~"), "~")}
+
+
+def quick_visual(cmd, arg):
+    """색이 켜진 터미널의 즉시 조회: 시세 표와 호가 막대, 포지션 표, 계좌 표. 대상이 아니거나 실패하면 None (글자 출력으로)"""
+    from . import cli
+    try:
+        if cmd == "quote":
+            syms = arg.split() or ["KTB10"]
+            quotes = cli.run(cli.build_parser().parse_args(["quote", *syms]))
+            out = C.quote_rows(quotes)
+            for q in quotes[:2]:  # 호가는 앞의 두 종목만 (화면이 길어지지 않게)
+                book = cli.run(cli.build_parser().parse_args(["book", q["symbol"]]))
+                out += [""] + C.orderbook(book, f"{C.short(q['symbol'])} 호가  {q['name']}")
+        elif cmd in ("positions", "account"):
+            r = cli.run(cli.build_parser().parse_args([cmd, arg or "domestic"]))
+            out = C.positions_panel(r) if cmd == "positions" else C.account_panel(r)
+        else:
+            return None
+    except (Exception, SystemExit):
+        return None
+    msg = [{"role": "tool", "content": json.dumps(quotes if cmd == "quote" else r, ensure_ascii=False, default=str)}]
+    return "\n".join(out + [screen.paint("  " + x, "dim") for x in basis_lines(msg)])
+
+
 NO_LLM = """말로 요청하려면 LLM 설정이 필요하다: {err}
 그 전에도 바로 조회할 수 있다: /quote KTB10, /positions, /orders, /account, /status, /dashboard"""
 
@@ -331,7 +380,8 @@ def slash_command(text):
         return m.group(1).lower(), (m.group(2) or "").strip().lower()
     if norm.startswith("/"):
         cmd, _, arg = norm[1:].strip().partition(" ")
-        return cmd.lower(), arg.strip().lower()
+        # 명령 이름 끝에 잘못 눌린 기호는 뗀다 ("/help[" 가 없는 명령이 됨, 12/10 Mac)
+        return re.sub(r"[^\w]+$", "", cmd).lower(), arg.strip().lower()
     m = BARE_RE.match(norm)
     if m and m.group(1).isascii():
         return m.group(1).lower(), (m.group(2) or "").lower()
@@ -353,51 +403,63 @@ def main():
         env = core.status()["env"]
     except Exception:
         env = None
-    print(FIRST_SCREEN.format(env="" if env in ("paper", None) else f" (환경 {env})"))
+    screen.init()
+    ui = screen.Prompt()
+    print(screen.banner(banner_info(model, base_url, env)))
+    print()
+    if not screen.color_on():  # 색이 켜져 있으면 예시는 입력칸 회색 글자, 즉시 조회는 아래 독에 있다
+        print(FIRST_SCREEN)
     if llm_err:
-        print(NO_LLM.format(err=llm_err))
+        print(screen.paint(NO_LLM.format(err=llm_err), "yellow"))
     try:
         if not plans.watch_alive() and any(p["status"] == "active" for p in plans.all_plans()):
-            print("  승인된 조건부 주문이 있지만 감시가 꺼져 있다. 전송하려면 /watch on")
+            print(screen.paint("  승인된 조건부 주문이 있지만 감시가 꺼져 있다. 전송하려면 /watch on", "yellow"))
     except OSError:
         pass
+    hint = next_hint(role, [])
     try:
         while True:
-            text = input("\n> " if role == "trade" else f"\n[{LABEL[role]}] > ").strip()
-            if not text:
+            print()
+            status = " · ".join([f"{LABEL[role]} 창", "감시 켜짐" if w.on() else "감시 꺼짐"])
+            text = ui.read("❯ " if role == "trade" else f"[{LABEL[role]}] ❯ ", hint, status).strip()
+            if not text:  # 빈 Enter: 같은 추천을 다시 보여 준다
                 continue
+            hint = None
             sc = slash_command(text)
             if sc:
                 cmd, arg = sc
                 if cmd in ("exit", "quit"):
                     break
                 if cmd == "help":
-                    print(HELP)
+                    print(re.sub(r"(?m)^(  /\S+)", lambda x: screen.paint(x.group(1), "cyan"), HELP))
+                    hint = next_hint(role, [])
                 elif cmd in ("order", "strategy"):
                     role = "trade" if cmd == "order" else "builder"
                     print(f"  {LABEL[role]} 창" + (" (주문 명령은 쓸 수 없다)" if role == "builder" else ""))
                 elif cmd == "watch":
                     print("  " + watch_command(w, arg))
+                    hint = "조건부 주문 목록 보여줘" if role == "trade" and w.on() else None
                 elif cmd in ("quote", "positions", "orders", "account"):
-                    print("  " + quick(cmd, arg.upper() if cmd == "quote" else arg))
+                    a = arg.upper() if cmd == "quote" else arg
+                    print((screen.color_on() and quick_visual(cmd, a)) or "  " + quick(cmd, a))
                 elif cmd == "dashboard":
                     from . import dashboard
                     dashboard.main([])
                 elif cmd == "status":
                     print("  " + status_text(w, model))
                 else:
-                    print(f"  없는 명령 /{cmd}. /help 로 확인")
+                    print("  " + C.face_warn(f"없는 명령 /{cmd}. /help 로 확인", "warn"))
                 continue
             if llm_err:
-                print("  LLM 설정이 없어 말로 하는 요청은 처리할 수 없다. /help 의 조회 명령을 쓴다")
+                print(screen.paint("  LLM 설정이 없어 말로 하는 요청은 처리할 수 없다. /help 의 조회 명령을 쓴다", "yellow"))
                 continue
             if role == "trade" and wants_strategy(text):
                 role = "builder"
-                print("  전략 만들기 창으로 전환했다 (주문 명령은 쓸 수 없다). 돌아가려면 /order")
+                print(screen.paint("  전략 만들기 창으로 전환했다 (주문 명령은 쓸 수 없다). 돌아가려면 /order", "cyan"))
             if role == "trade":
                 closed = closed_reply(text)
                 if closed:  # LLM 을 부르지 않고 기록에도 남기지 않는다
-                    print("  " + closed)
+                    print(screen.paint("  " + closed, "yellow"))
                     continue
             if role not in sess:
                 sess[role] = session(base_url, model, key, role)
@@ -405,7 +467,8 @@ def main():
             before = len(messages)
             while True:
                 try:
-                    m = agent.turn(cfg, messages, text)
+                    with screen.Waiting() as wait:
+                        m = agent.turn(cfg, messages, text, ask=wait.ask, out=wait.out)
                     break
                 except KeyboardInterrupt:
                     raise
@@ -416,21 +479,24 @@ def main():
                         link += 1
                         use_llm(sess, chain[link])
                         _, base_url, model, key = chain[link]  # 아직 열지 않은 창도 새 LLM 으로 연다
-                        print(f"  LLM 전환: {chain[link - 1][0]} 응답 실패 ({str(e).splitlines()[0][:60]}) → {chain[link][0]}")
+                        print("  " + C.face_warn(f"LLM 전환: {chain[link - 1][0]} 응답 실패 ({str(e).splitlines()[0][:60]}) → {chain[link][0]}", "warn"))
                         if not ran_tool:  # 도구를 실행하기 전에 실패했으면 같은 요청을 새 LLM 으로 다시 보낸다
                             continue
-                        print("  명령을 실행하던 중이었다. 같은 요청을 다시 입력한다")
+                        print(screen.paint("  명령을 실행하던 중이었다. 같은 요청을 다시 입력한다", "yellow"))
                     else:
-                        print(f"  LLM 호출 실패 ({type(e).__name__}: {e}). 다시 요청하거나 LLM 서버를 확인한다")
+                        print("  " + C.face_warn(f"LLM 호출 실패 ({type(e).__name__}: {e}). 다시 요청하거나 LLM 서버를 확인한다"))
                     m = None
                     break
             if m is None:
                 continue
             for r in tickets_in(messages[before:]):
-                print(ticket_text(r))
+                head, _, rest = ticket_text(r).partition("\n")
+                print(C.face_warn(head, "warn") + ("\n" + rest if rest else ""))
             for line in basis_lines(messages[before:]):
-                print("  " + line)
-            print(f"  ({m['total_ms'] / 1000:.1f}초, 도구 {len(m['calls'])}회)")
+                print(screen.paint("  " + line, "dim"))
+            done = f"({m['total_ms'] / 1000:.1f}초, 도구 {len(m['calls'])}회)"
+            print("  " + (C.face_ok("완료 " + done) if screen.color_on() else done))
+            hint = next_hint(role, m["calls"], w.on())
             if role == "builder" and wants_order(text):
                 print("  주문은 주문 창에서 요청한다: /order")
     except (KeyboardInterrupt, EOFError):
@@ -442,6 +508,14 @@ def main():
 
 
 def selfcheck():
+    assert slash_command("/help[") == ("help", "") and slash_command("/quote; KTB10")[0] == "quote"
+    # 다음 질문 추천: 주문 동의는 추천하지 않는다 (12/10)
+    assert next_hint("trade", []) and next_hint("builder", []) is None
+    assert next_hint("trade", [{"args": ["preview", "buy", "KTB3", "1"]}]) is None
+    assert next_hint("trade", [{"args": ["quote", "KTB10"]}]) == "KTB10 5단계 호가 보여줘"
+    assert next_hint("trade", [{"args": ["bars", "ZN"]}]) == "ZN 호가 보여줘"
+    assert next_hint("trade", [{"args": ["plan", "add"]}]) == "/watch on" and next_hint("trade", [{"args": ["plan", "add"]}], True) is None
+    assert "AI 없이 즉시 조회" in FIRST_SCREEN
     # 슬래시 명령 판정 (12/09 Mac 한글 입력)
     # LLM 전환 조건 (12/09)
     assert switchable(RuntimeError("LLM 서버 HTTP 429: quota")) and switchable(RuntimeError("LLM 서버에 연결하지 못함 (x): y"))

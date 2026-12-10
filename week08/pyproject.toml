@@ -7,7 +7,7 @@ dependencies = []  # core 와 CLI 는 표준 라이브러리만 쓴다
 
 [project.optional-dependencies]
 mcp = ["mcp>=2.3"]        # src/nh_mcp.py (MCP 서버 어댑터)
-agent = ["openai>=1.0"]   # 4단계 로컬 LLM 에이전트 (OpenAI 호환 API: Ollama, vLLM, LM Studio)
+agent = ["openai>=1.0", "prompt_toolkit>=3.0"]   # 4단계 LLM 에이전트 (OpenAI 호환 API). prompt_toolkit: 대화창 다음 질문 추천 (12/10)
 ws = ["websocket-client>=1.8"]  # nhf watch --ws (실시간 시세)
 
 [project.scripts]

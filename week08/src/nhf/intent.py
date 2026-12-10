@@ -12,6 +12,10 @@ BUY_RE = re.compile(r"매수|사\s*줘|사줘|사는|살래|사자|사고|사 �
 SELL_RE = re.compile(r"매도|팔아|팔\s*래|파는|팔고|팔자|숏|\bsell\b", re.I)
 CLOSE_RE = re.compile(r"청산|정리|close", re.I)
 QTY_RE = re.compile(r"(\d+)\s*(?:계약|개|랏|lots?\b)", re.I)  # 한글 뒤에는 \b 를 두지 않는다 ("1계약을")
+# 한글 수량: "한 계약", "두 개", "하나 사줘", "둘 팔아" (12/10: "미국 10년 국채 하나 사줘" 에 '수량을 말하지 않음' 경고가 떴다).
+# '한, 두, 세, 네' 는 뒤에 계약/개/랏이 올 때만, '하나, 둘, 셋, 넷, 다섯' 은 뒤에 사, 팔, 매수, 매도('만 사' 포함)가 올 때만 수량으로 본다
+KO_NUM = {"한": 1, "하나": 1, "두": 2, "둘": 2, "세": 3, "셋": 3, "네": 4, "넷": 4, "다섯": 5}
+KO_QTY_RE = re.compile(r"(?<![가-힣])(?:(한|두|세|네|다섯)\s*(?:계약|개|랏)|(하나|둘|셋|넷|다섯)(?=\s*(?:만\s*)?(?:사|팔|매수|매도)))")
 PRICE_RE = re.compile(r"(?<![\d.])(\d{2,5}\.\d{1,7})(?![\d.])|(?<![\d.])(\d{2,5})\s*(?:원)?에(?:\s|$|서|지정가)")
 # 종목: catalog.PRODUCTS 순서대로 찾고 찾은 부분은 지운다. 미국 국채를 먼저 지운 뒤 국내 국채를 찾는다
 # ("미국 10년" 이 "10년물" 로 잡히지 않게). 코드는 지금 종목표(symbols.json)의 월물
@@ -37,7 +41,7 @@ def parse(text):
     side = "close" if CLOSE_RE.search(t) else "buy" if buy and not sell else "sell" if sell and not buy else None
     prices = [float(a or b) for a, b in PRICE_RE.findall(t)]
     fields = [f for f, pat in FIELD_RULES if re.search(pat, t, re.I)]
-    return {"side": side, "both_sides": buy and sell, "qty": [int(x) for x in QTY_RE.findall(t)],
+    return {"side": side, "both_sides": buy and sell, "qty": [int(x) for x in QTY_RE.findall(t)] + [KO_NUM[a or b] for a, b in KO_QTY_RE.findall(t)],
             "prices": prices, "symbols": syms, "fields": fields, "expiry": _expiry(t)}
 
 
@@ -151,6 +155,10 @@ def selfcheck():
     assert check([leg(side="sell")], "3년물 1계약 사줘")[0]                            # 방향 불일치: 차단
     assert check([leg(symbol=K10)], "3년물 1계약 사줘")[0]                      # 종목 불일치: 차단
     assert check([leg()], "3년물 사줘") == ([], ["사용자가 수량을 말하지 않음 (주문표: 1계약)"])  # 추측한 수량: 경고
+    assert parse("미국 10년 국채 하나 사줘")["qty"] == [1] and parse("3년물 두 계약 팔아")["qty"] == [2]
+    assert parse("3년물 하나만 사줘")["qty"] == [1] and parse("전략 하나 만들어줘")["qty"] == []
+    assert parse("세 시에 사줘")["qty"] == [] and parse("한국 3년물 사줘")["qty"] == []
+    assert check([leg(qty=1)], "3년물 두 계약 사줘")[0]                                  # 한글 수량 불일치: 차단
     assert check([leg(price=103.70, price_source=None)], "3년물 1계약 103.75에 사줘")[0]  # 가격 불일치: 차단
     assert check([leg(price=103.75, price_source=None)], "3년물 1계약 103.75에 사줘") == ([], [])
     assert check([leg(side="sell", qty=1, type="market")], "10년물 포지션 정리해줘")[0]  # 3년물 청산은 종목 불일치
