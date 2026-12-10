@@ -90,6 +90,7 @@ class Waiting:
         self.on = sys.stdout.isatty()
         self.lock, self.stop_ev, self.paused = threading.Lock(), threading.Event(), False
         self.th = threading.Thread(target=self._run, daemon=True)
+        self.buf, self.table = "", []  # 스트리밍: 아직 줄바꿈이 오지 않은 글자, 모으는 중인 표 줄
 
     def __enter__(self):
         if self.on:
@@ -129,10 +130,46 @@ class Waiting:
         elif text.startswith("  $ "):
             print("  " + T.fg("●", "ok") + " " + T.fg(text[4:], "sub"))
         else:
-            if not self.badge:
-                print(C.agent_badge())
-                self.badge = True
-            print("\n".join(C.agent_bar() + ln for ln in markdown(wrap(text, C.width() - 3)).split("\n")))
+            self._body(text)
+
+    def _body(self, text):
+        if not self.badge:
+            print(C.agent_badge())
+            self.badge = True
+        print("\n".join(C.agent_bar() + ln for ln in markdown(wrap(text, C.width() - 3)).split("\n")))
+
+    def delta(self, text):
+        """스트리밍 (고도화 F): agent.chat 이 답 조각을 보낸다. None 은 그 응답의 끝.
+        줄이 끝날 때마다 그 줄을 그린다. 표는 줄마다 폭이 달라지지 않게 표가 끝날 때 한 번에 그린다"""
+        if not T.COLOR:  # 색이 없으면 받은 글자를 그대로
+            with self.lock:
+                self.paused = text is not None
+            self._clear()
+            sys.stdout.write(text if text is not None else "\n")
+            sys.stdout.flush()
+            return
+        with self.lock:
+            self.paused = text is not None  # 글이 나오는 동안 스피너를 멈추고, 응답이 끝나면(도구 실행 등) 다시 돌린다
+        self._clear()
+        if text is None:
+            self.buf += "\n"
+        else:
+            self.buf += text
+        while "\n" in self.buf:
+            line, self.buf = self.buf.split("\n", 1)
+            if line.lstrip().startswith("|"):
+                self.table.append(line)
+                continue
+            if self.table:
+                self._body("\n".join(self.table))
+                self.table = []
+            if line.strip() or self.badge:
+                self._body(line)
+        if text is None:
+            if self.table:
+                self._body("\n".join(self.table))
+                self.table = []
+            self.buf = ""
 
     def ask(self, prompt):
         """승인 질문(y/n). 스피너를 멈추고 묻는다"""

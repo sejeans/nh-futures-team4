@@ -173,7 +173,7 @@ def spinner(i, label, secs):
 
 
 def agent_badge():
-    return T.fg(" ✦ NHF AGENT ", "white", bold=True, bg="accent")
+    return T.fg(" ✦", "nh_bright", bold=True, bg="accent") + T.fg(" NHF AGENT ", "white", bold=True, bg="accent")
 
 
 def agent_bar():
@@ -185,7 +185,7 @@ DOCK = [("/brief", "요약"), ("/quote KTB10", "시세"), ("/positions", "포지
 
 def dock(cols):
     """입력칸 아래 한 줄 단축 명령. 창 폭을 넘는 항목은 뺀다"""
-    out, used = T.fg("▸ ", "accent"), 2
+    out, used = T.fg("▸ ", "nh"), 2
     for cmd, label in DOCK:
         item = "[" + T.fg(cmd, "accent", bold=True) + (" " + label if label else "") + "]"
         w = T.cells(item) + 2

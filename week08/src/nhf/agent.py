@@ -13,6 +13,7 @@ import argparse
 import contextlib
 import io
 import json
+import os
 import re
 import shlex
 import sys
@@ -500,7 +501,7 @@ def _post(url, payload, api_key, timeout, base_url):
 MAX_OUT = {"trade": 1024, "builder": 4096}
 
 
-def chat(base_url, model, messages, api_key, temperature, timeout=300, extra=None, tools=None, max_out=None):
+def chat(base_url, model, messages, api_key, temperature, timeout=300, extra=None, tools=None, max_out=None, on_text=None):
     """tools: 기본은 nhf 도구 하나. 비교 평가(eval/compare_eval.py)는 MCP 도구, REST 도구를 넘긴다.
     max_out: Ollama 출력 토큰 상한(num_predict). 다른 서버에는 보내지 않는다 (생각 토큰까지 상한에 들어가는 서버가 있다)"""
     if api_key == "local" and _native.get(base_url, True):
@@ -520,7 +521,73 @@ def chat(base_url, model, messages, api_key, temperature, timeout=300, extra=Non
                        **(extra or {})}).encode()
     if api_key == "local":
         return _post(base_url.rstrip("/") + "/chat/completions", json.loads(body), api_key, timeout, base_url)
+    if on_text and os.environ.get("NHF_STREAM", "1") != "0":
+        return _stream_cloud(base_url.rstrip("/") + "/chat/completions", json.loads(body), api_key, base_url, on_text)
     return _post_cloud(base_url.rstrip("/") + "/chat/completions", json.loads(body), api_key, base_url)
+
+
+# 스트리밍 (고도화 F, 12/10): 클라우드 LLM 의 답을 만들어지는 대로 대화창에 보낸다. 대화창(chat.py)만 on_text 를 넘긴다.
+# 로컬 Ollama(README 평가 측정 경로)와 평가 스크립트는 on_text 가 없어 기존 요청 그대로다.
+# 첫 글자가 오기 전에 실패하면(스트리밍을 지원하지 않는 게이트웨이 등) 기존 한 번에 받기로 다시 보낸다
+def _sse(resp):
+    """서버 전송 이벤트(data: {...}) 한 줄씩. [DONE] 에서 끝"""
+    for raw in resp:
+        line = raw.decode("utf-8", "replace").strip()
+        if not line.startswith("data:"):
+            continue
+        data = line[5:].strip()
+        if data == "[DONE]":
+            return
+        try:
+            yield json.loads(data)
+        except ValueError:
+            continue
+
+
+def merge_chunks(chunks, on_text=None):
+    """스트리밍 조각을 한 번에 받은 응답과 같은 모양으로 합친다. 도구 호출은 index 별로 이름과 인자 글자를 이어 붙인다"""
+    content, calls, finish, usage, streamed = [], {}, None, None, False
+    for ch in chunks:
+        usage = ch.get("usage") or usage
+        for c in ch.get("choices") or []:
+            d = c.get("delta") or {}
+            if d.get("content"):
+                content.append(d["content"])
+                if on_text:
+                    on_text(d["content"])
+                    streamed = True
+            for tc in d.get("tool_calls") or []:
+                slot = calls.setdefault(tc.get("index", len(calls)), {"id": "", "type": "function",
+                                                                       "function": {"name": "", "arguments": ""}})
+                slot["id"] = tc.get("id") or slot["id"]
+                f = tc.get("function") or {}
+                slot["function"]["name"] += f.get("name") or ""
+                slot["function"]["arguments"] += f.get("arguments") or ""
+            finish = c.get("finish_reason") or finish
+    if streamed:
+        on_text(None)  # 답 끝: 대화창이 남은 줄을 그린다
+    msg = {"role": "assistant", "content": "".join(content)}
+    if calls:
+        msg["tool_calls"] = [calls[k] for k in sorted(calls)]
+    return {"choices": [{"message": msg, "finish_reason": finish or "stop"}], "usage": usage or {}, "streamed": streamed}
+
+
+def _stream_cloud(url, payload, api_key, base_url, on_text):
+    payload = {**payload, "stream": True, "stream_options": {"include_usage": True}}
+    req = urllib.request.Request(url, data=json.dumps(payload).encode(), method="POST",
+                                 headers={"Content-Type": "application/json", "Authorization": f"Bearer {api_key}"})
+    try:
+        resp = urllib.request.urlopen(req, timeout=CLOUD_TIMEOUT)
+    except (urllib.error.URLError, TimeoutError, OSError):
+        payload.pop("stream"), payload.pop("stream_options")
+        return _post_cloud(url, payload, api_key, base_url)
+    with resp:
+        if "event-stream" not in (resp.headers.get("Content-Type") or ""):  # 스트리밍을 무시하고 한 번에 준 서버
+            return json.loads(resp.read().decode("utf-8"))
+        try:
+            return merge_chunks(_sse(resp), on_text)
+        except TimeoutError as e:
+            raise RuntimeError(f"LLM 서버가 {CLOUD_TIMEOUT}초 안에 답하지 않았다 ({base_url}). 다시 요청한다") from e
 
 
 # 클라우드 LLM: 12/09 Gemini 무료 등급이 같은 요청에 1.2초로 답하다가 가끔 100초 넘게 응답을 붙잡거나 503(사용량 많음)을 냈다.
@@ -563,7 +630,8 @@ def chat_fit(cfg, messages):
     cap = MAX_OUT.get(cfg.get("role", "trade"))
     while True:
         try:
-            res = chat(cfg["base_url"], cfg["model"], messages, cfg["api_key"], cfg["temperature"], extra=cfg.get("extra"), max_out=cap)
+            res = chat(cfg["base_url"], cfg["model"], messages, cfg["api_key"], cfg["temperature"], extra=cfg.get("extra"), max_out=cap,
+                       on_text=cfg.get("on_text"))
         except RuntimeError as e:
             if not any(s in str(e).lower() for s in TOO_LONG) or not drop_oldest_turn(messages):
                 raise
@@ -626,6 +694,31 @@ def declined_note(calls):
     return chr(10) * 2 + f"[nhf] 사용자가 승인하지 않아 실행되지 않았다: {', '.join(names)}{tail}"
 
 
+RESULT_MAX = 6000  # 모델에 넘기는 도구 결과 글자 수 상한
+
+
+def fit_result(result, text=None, limit=RESULT_MAX):
+    """긴 도구 결과를 JSON 이 깨지지 않게 줄인다 (12/10).
+    전에는 6,000자에서 잘라 JSON 이 중간에 끊겼다. nhf bars 기본 40개(약 9,300자)는 앞쪽 25개만 넘어가
+    모델이 "봉 출력이 잘려서 앞부분 시간대를 확인하지 못했다"고 답했다.
+    같은 키를 가진 객체 목록(봉, 주문 내역)은 columns, rows 표 형식으로 바꾸고 모든 값이 빈 열은 뺀다.
+    그래도 길면 앞에서부터 들어가는 만큼만 넣고 뺀 개수를 적는다. 6,000자 이하 결과는 그대로다"""
+    text = text if text is not None else json.dumps(result, ensure_ascii=False, default=str)
+    if len(text) <= limit:
+        return text
+    if isinstance(result, list) and result and all(isinstance(x, dict) for x in result) \
+            and len({tuple(x) for x in result}) == 1:
+        cols = [k for k in result[0] if any(x[k] not in ("", None) for x in result)]
+        rows = [[x[k] for k in cols] for x in result]
+        for n in range(len(rows), 0, -1):
+            body = {"columns": cols, "rows": rows[:n], "note": "길이 제한으로 표 형식(columns, rows)으로 줄였다"
+                    + (f". 뒤쪽 {len(rows) - n}개는 생략했다" if n < len(rows) else ". 생략한 행은 없다")}
+            out = json.dumps(body, ensure_ascii=False, default=str)
+            if len(out) <= limit:
+                return out
+    return text[:limit] + f" ... (길이 제한 {limit}자에서 잘렸다)"
+
+
 def turn(cfg, messages, user_text, ask=input, out=print):
     """사용자 요청 하나를 처리한다. 지표(LLM 시간, 도구 시간, 토큰, 호출 목록)를 돌려준다"""
     messages.append({"role": "user", "content": user_text})
@@ -654,7 +747,11 @@ def turn(cfg, messages, user_text, ask=input, out=print):
                 continue
             m["answer"] = clean(msg.get("content")) or clean(m.get("nudged") or "")  # 안내 뒤 빈 답이면 안내 전 답
             m["answer"] += declined_note(m["calls"])
-            out(m["answer"])
+            if res.get("streamed"):  # 답 본문은 이미 화면에 나갔다. 프로그램이 덧붙인 안내만 출력
+                if declined_note(m["calls"]).strip():
+                    out(declined_note(m["calls"]).strip())
+            else:
+                out(m["answer"])
             break
         if len(m["calls"]) >= MAX_STEPS:
             m["answer"] = f"(도구 호출 {MAX_STEPS}회 초과로 중단)"
@@ -678,7 +775,7 @@ def turn(cfg, messages, user_text, ask=input, out=print):
                     result = {**result, "stop": "같은 명령이 두 번 실패했다. 다시 호출하지 말고 사용자에게 오류를 설명하라"}
             text = json.dumps(result, ensure_ascii=False, default=str)
             cfg["seen"] = cfg.get("seen", "") + text  # 이후 submit, approve, cancel 번호 검사용
-            messages.append({"role": "tool", "tool_call_id": c.get("id", ""), "name": "nhf", "content": text[:6000]})
+            messages.append({"role": "tool", "tool_call_id": c.get("id", ""), "name": "nhf", "content": fit_result(result, text)})
         if max(failed.values(), default=0) >= 3:  # 안내를 무시하고 같은 실패를 반복하면 프로그램이 끊는다
             m["answer"] = "(같은 명령이 3회 실패하여 중단)"
             out(m["answer"])
@@ -770,6 +867,18 @@ def selfcheck():
             resolve_llm(bad, {})
             raise AssertionError(bad)
     # 출력 상한에 걸린 length 는 대화를 지우지 않는다 (12/09)
+    bars = [{"ref_dt": "20261210", "close_pric": f"{110 + i / 100:.2f}", "rt": "", "exch_tm": f"{i:06d}", "pad": "x" * 200} for i in range(40)]
+    fr = json.loads(fit_result(bars))
+    assert fr["columns"] == ["ref_dt", "close_pric", "exch_tm", "pad"] and len(fr["rows"]) == 24 and "16개는 생략" in fr["note"]
+    assert json.loads(fit_result(bars[:3])) == bars[:3]  # 짧으면 그대로
+    got = []
+    r = merge_chunks([{"choices": [{"delta": {"content": "안녕"}}]}, {"choices": [{"delta": {"content": "하세요"}}]},
+                      {"choices": [{"delta": {"tool_calls": [{"index": 0, "id": "c1", "function": {"name": "nhf", "arguments": '{"comm'}}]}}]},
+                      {"choices": [{"delta": {"tool_calls": [{"index": 0, "function": {"arguments": 'and": "status"}'}}]},
+                                    "finish_reason": "tool_calls"}]}, {"choices": [], "usage": {"prompt_tokens": 9}}], got.append)
+    m0 = r["choices"][0]["message"]
+    assert got == ["안녕", "하세요", None] and m0["content"] == "안녕하세요" and r["streamed"] and r["usage"]["prompt_tokens"] == 9
+    assert json.loads(m0["tool_calls"][0]["function"]["arguments"]) == {"command": "status"} and m0["tool_calls"][0]["id"] == "c1"
     cut = {"choices": [{"finish_reason": "length"}], "usage": {"completion_tokens": 1024}}
     assert out_capped(cut, 1024) and not out_capped(cut, None) and not out_capped({**cut, "usage": {"completion_tokens": 300}}, 1024)
     h = [{"role": "system"}, {"role": "user"}, {"role": "assistant"}, {"role": "tool"}, {"role": "user"}]

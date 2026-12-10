@@ -229,8 +229,14 @@ def basis_lines(new_messages, now=None):
                 continue
             v = core.SYMBOLS[code]
             if v["market"] == "domestic" and not watch.market_open(code, now):
-                out.append(f"[nhf 시세] {v['name']} {q['last']}: 장 닫힘 (정규장 평일 {v.get('hours') or '~'.join(watch.DOMESTIC_HOURS)}). "
-                           f"직전 거래일 가격이다 (국내 시세 응답에는 체결 시각이 없다)")
+                hours = v.get("hours") or "~".join(watch.DOMESTIC_HOURS)
+                t = now or datetime.now()
+                # 평일 장 마감 뒤에는 오늘 마지막 가격이다 (12/10 저녁 조회에 "직전 거래일 가격"이라고 안내했다).
+                # 평일 휴장일은 종목표로 알 수 없어 함께 적는다
+                when = ("오늘 마감 뒤라 오늘 마지막 가격이다. 오늘이 휴장일이면 직전 거래일 가격이다."
+                        if t.weekday() < 5 and f"{t:%H:%M}" >= hours.split("~")[-1].strip() else "직전 거래일 가격이다.")
+                out.append(f"[nhf 시세] {v['name']} {q['last']}: 장 닫힘 (정규장 평일 {hours}). {when} "
+                           f"국내 시세 응답에는 체결 시각이 없다")
             elif v["market"] == "overseas" and q.get("quote_time_kst"):
                 out.append(f"[nhf 시세] {v['name']} {q['last']}: 체결 시각 {q['quote_time_kst']} (한국 시간)")
     return list(dict.fromkeys(out))
@@ -556,6 +562,7 @@ def main():
             while True:
                 try:
                     with screen.Waiting() as wait:
+                        cfg["on_text"] = wait.delta  # 클라우드 LLM 이면 답을 만들어지는 대로 보여 준다 (NHF_STREAM=0 으로 끈다)
                         m = agent.turn(cfg, messages, text, ask=wait.ask, out=wait.out)
                     break
                 except KeyboardInterrupt:
@@ -672,6 +679,10 @@ def selfcheck():
     b = basis_lines(msgs, sun)
     assert "12/04(금) 기준" in b[0] and "100,000,000원" in b[0] and "99,000,000원" in b[0] and "휴장일" in b[0], b
     hrs = core.SYMBOLS[k10]["hours"]
-    assert "장 닫힘" in b[1] and hrs in b[1], b
+    assert "장 닫힘" in b[1] and hrs in b[1] and "직전 거래일 가격이다" in b[1], b  # 일요일
+    eve = basis_lines(msgs, mon.replace(hour=21))
+    assert "오늘 마감 뒤라 오늘 마지막 가격이다" in eve[-1], eve  # 평일 장 마감 뒤
+    assert "오늘 마지막" not in basis_lines(msgs, mon.replace(hour=7))[-1]  # 평일 장 시작 전은 직전 거래일
+    assert "오늘 마지막" not in b[1]  # 일요일
     assert len(basis_lines(msgs, mon)) == 1  # 장중에는 시세 기준 줄을 붙이지 않는다
     return "chat selfcheck 통과"

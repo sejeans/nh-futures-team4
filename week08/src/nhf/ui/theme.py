@@ -12,16 +12,20 @@ ESC = "\033["
 COLOR = False
 THEME = "light"
 # 공통: 한국 금융 관례로 상승, 매수, 이익은 빨강, 하락, 매도, 손실은 파랑
-COMMON = {"up": "#EF4444", "down": "#3B82F6", "flat": "#9CA3AF", "ok": "#16A34A", "gold": "#F5B700",
-          "warn": "#F59E0B", "err": "#EF4444", "pink": "#FF5FA2", "white": "#FFFFFF"}
+# NH 노랑(nh): NH선물 로고의 파랑 글자 + 노랑 심볼 조합을 따른다 (12/10). 파랑은 배너 글자와 강조(accent),
+# 노랑은 별, 배지 ✦, 표정 같은 작은 포인트에만 쓴다. 흰 바탕에서는 노랑 글자가 잘 안 보여 진한 금색을 쓴다.
+# 경고(warn)는 노랑과 헷갈리지 않게 주황
+COMMON = {"up": "#EF4444", "down": "#3B82F6", "flat": "#9CA3AF", "ok": "#16A34A",
+          "warn": "#F97316", "err": "#EF4444", "white": "#FFFFFF", "nh_bright": "#FFC20E"}
 THEMES = {
     "light": {"logo": ("#29B6F6", "#1976D2", "#1565C0"), "shadow": "#3B6EA5", "frame": "#CBD5E1",
-              "sub": "#64748B", "accent": "#1976D2", "accent2": "#0E7490", "spark": ("#29B6F6", "#1565C0")},
+              "sub": "#64748B", "accent": "#1976D2", "accent2": "#0E7490", "spark": ("#29B6F6", "#1565C0"), "nh": "#D99A00"},
     "dark": {"logo": ("#60A5FA", "#818CF8", "#A78BFA"), "shadow": "#475569", "frame": "#475569",
-             "sub": "#94A3B8", "accent": "#FF5FA2", "accent2": "#67E8F9", "spark": ("#60A5FA", "#A78BFA")},
+             "sub": "#94A3B8", "accent": "#3B82F6", "accent2": "#67E8F9", "spark": ("#60A5FA", "#A78BFA"), "nh": "#FFC20E"},
 }
-# 예전 이름(chat.py 의 paint 호출)을 역할로 바꾼다
-ALIAS = {"dim": "sub", "blue": "accent", "cyan": "accent2", "yellow": "warn", "green": "ok", "red": "err", "navy": "shadow"}
+# 예전 이름(chat.py 의 paint 호출)을 역할로 바꾼다. pink, gold 는 NH 노랑으로 바꿨다
+ALIAS = {"dim": "sub", "blue": "accent", "cyan": "accent2", "yellow": "warn", "green": "ok", "red": "err", "navy": "shadow",
+         "pink": "nh", "gold": "nh"}
 
 
 def _enable_windows_vt():

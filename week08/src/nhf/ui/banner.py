@@ -34,7 +34,7 @@ ROBOT = [
     "...BBBBBBBBBB...",
     "....BBBBBBBB....",
 ]
-ROBOT_COLORS = {"P": "#FF5FA2", "B": "#6B8AFF", "E": "#A982FF", "F": "#C9AEFF", "W": "#FFFFFF"}
+ROBOT_COLORS = {"P": "#FFC20E", "B": "#6B8AFF", "E": "#A982FF", "F": "#C9AEFF", "W": "#FFFFFF"}
 # 스파크라인 장식용 우상향 수열 (실제 시세가 아니다)
 DEMO_SERIES = [3, 2, 4, 3, 5, 4, 6, 5, 7, 6, 8, 7, 9, 10, 9, 11, 12, 11, 13, 14]
 
