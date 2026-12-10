@@ -30,11 +30,32 @@ MAKE_STRATEGY_RE = re.compile(
     r"|새\s*(?:로운\s*)?전략|전략\s*(?:만들기|빌더)|매매\s*규칙\S*\s*(?:만들|짜)")
 # 전략 창에서 주문하려는 말: 자동 전환하지 않고 /order 안내만 한다 (전략 설명에도 매수, 매도가 자주 나온다)
 ORDER_RE = re.compile(r"(?:사|팔아|매수해|매도해|주문해|청산해)\s*(?:줘|주세요|줄래)|주문\s*(?:넣|보내)")
+# /help 표 (12/11, stocksTUI 의 ? 단축키 표 참고). 색이 꺼졌거나 창이 좁으면 아래 HELP 글자 그대로
+HELP_ROWS = [("/order", "주문 창 (주문 전송은 확인 창에서 승인)"), ("/strategy", "전략 만들기 창 (주문 안 함)"),
+             ("/brief", "요약: 시세판, 계좌, 잔고, 커브, 신호"), ("/quote 종목", "시세와 호가 (예: /quote KTB10)"),
+             ("/chart 종목 [일봉]", "봉 미니 차트 (예: /chart ZN 일봉)"), ("/positions /orders /account", "잔고, 주문, 계좌 (LLM 없이)"),
+             ("/watch on|off", "조건부 주문 감시 켜기, 끄기"), ("/status", "환경, 정지 스위치, 오늘 주문 건수"),
+             ("/dashboard", "조회 전용 대시보드 (브라우저)"), ("/exit", "종료 (이 창에서 켠 감시도 꺼짐)")]
+KEY_ROWS = [("Tab", "회색 추천 문장이나 명령 이름 채우기"), ("빈 Enter", "추천 문장 다시 보기"),
+            ("Ctrl+C", "답을 기다리는 중이면 그 요청만 중단, 입력 줄이면 종료")]
+
+
+def help_view():
+    if not screen.color_on():
+        return HELP
+    t = C.table(["명령", "하는 일"], [[C.T.fg(a, "accent", bold=True), b] for a, b in HELP_ROWS], title="명령 (나머지는 말로 요청)")
+    k = C.table(["키", "동작"], [[C.T.fg(a, "accent", bold=True), b] for a, b in KEY_ROWS], title="키")
+    if max(C.T.cells(x) for x in t + k) > C.width() - 1:
+        return HELP
+    return "\n".join(t + k)
+
+
 HELP = """명령 (나머지는 말로 요청하세요)
   /order      주문 창: 시세, 잔고, 주문 미리보기, 조건부 주문 (주문 전송은 확인 창에서 승인)
   /strategy   전략 만들기 창: 말로 설명한 매매 규칙을 만들고 백테스트 (주문 안 함)
   /watch      조건부 주문 감시 상태. 켜기 /watch on, 끄기 /watch off (승인한 조건부 주문은 감시가 켜져 있어야 전송됩니다)
   /quote 종목 /positions /orders /account   LLM 없이 바로 조회 (예: /quote KTB10, /positions overseas)
+  /chart 종목 [일봉]   봉 미니 차트, 종가 기준 (예: /chart KTB10, /chart ZN 일봉)
   /dashboard  조회 전용 대시보드 (브라우저)
   /brief      아침 요약: 계좌, 잔고, 조건부 주문, 커브, 전략 신호 (LLM 없이 조회, 주문 안 함)
   /status     환경, 정지 스위치, 오늘 주문 건수, 감시 실행 여부
@@ -402,6 +423,26 @@ def quick_visual(cmd, arg):
     return "\n".join(out + [screen.paint("  " + x, "dim") for x in basis_lines(msg)])
 
 
+def chart_view(arg):
+    """/chart 종목 [일봉]: 봉 미니 차트 (12/11). LLM 없이 nhf bars 결과만 그린다"""
+    from . import cli
+    words = (arg or "").split()
+    daily = any(w.lower() in ("1d", "일봉", "day", "daily") for w in words)
+    sym = next((w.upper() for w in words if w.lower() not in ("1d", "일봉", "day", "daily", "5m", "5분봉")), "KTB10")
+    cols = max(10, C.width() - 20)
+    try:
+        bars = cli.run(cli.build_parser().parse_args(["bars", sym, "--interval", "1d" if daily else "5m", "--count", str(min(cols, 120))]))
+    except (Exception, SystemExit) as e:
+        return "  " + C.face_warn(f"봉 조회 실패 ({type(e).__name__}: {e}). 종목은 /quote 처럼 KTB10, ZN 형식", "warn")
+    kind = "일봉" if daily else "5분봉"
+    out = C.bar_chart(bars, f"{C.short(core.spec(sym)[0])} {kind} {len(bars)}개 (종가)")
+    note = "막대 색: 앞 봉보다 오르면 빨강, 내리면 파랑. 국내장이 닫혀 있으면 직전 거래일 봉입니다"
+    return "\n".join(out + [screen.paint("  " + note, "dim")])
+
+
+BOARD = ("KTB3", "KTB10", "KTB30", "ZN")  # /brief 시세판 종목 (12/11)
+
+
 BRIEF_SIGNALS = ("zn_tsmom", "ktb10_reversal")  # 일봉 검증 전략만 (5분봉, 스프레드 z 는 30초 이상 걸려 제외)
 
 
@@ -490,6 +531,25 @@ def brief():
         head = f"보유 {held}종목" + (f" (평가손익 {money})" if money else "") if held else "보유 포지션 없음"
         return [f"{head}, 조건부 주문 {live}건", market_line(now)]  # 좁은 창에서 줄이 넘어가지 않게 두 줄
 
+    def board():
+        """시세판 (12/11, ticker, pftui 참고): 종목별 현재가, 전일 정산가 대비, 최근 5분봉 24개 종가 스파크라인"""
+        qs = run("quote", *BOARD)
+        w = max(len(b) for b in BOARD)
+        lines = []
+        for q in qs:
+            last, prev = q.get("last"), q.get("prev_settle")
+            chg = last - prev if isinstance(last, (int, float)) and prev else None
+            role = "up" if (chg or 0) > 0 else "down" if (chg or 0) < 0 else "flat"
+            try:
+                sp = C.spark(C.closes(run("bars", q["symbol"], "--count", "24")), role)
+            except (Exception, SystemExit):
+                sp = ""
+            nd = 4 if abs(chg or 0) < 1 and C.short(q["symbol"]) in ("ZN", "ZB", "ZF", "ZT") else 2
+            lines.append(f"{C.short(q['symbol']).ljust(w)}  {C.T.fg(C.num(last).rjust(10), role, bold=True)}  "
+                         f"{C.T.pad(C.signed(chg, nd), 9, right=True)}  {sp}")
+        return lines
+
+    section("시세판", board)
     section("계좌", account)
     section("잔고", positions)
     section("조건부", pending)
@@ -499,7 +559,7 @@ def brief():
     del out[1:]
     section("한눈에", glance)
     out.extend(rest)
-    out.append("  신호와 커브는 참고용입니다. 주문하려면 말로 요청해 주문표(preview)를 먼저 만드세요")
+    out.append("  시세판 그래프는 최근 5분봉 24개 종가입니다. 신호와 커브는 참고용이며, 주문하려면 말로 요청해 주문표(preview)를 먼저 만드세요")
     return "\n".join(out)
 
 
@@ -507,7 +567,7 @@ NO_LLM = """말로 요청하려면 LLM 설정이 필요합니다: {err}
 그 전에도 바로 조회할 수 있습니다: /quote KTB10, /positions, /orders, /account, /status, /dashboard"""
 
 
-COMMANDS = ("help", "order", "strategy", "watch", "brief", "quote", "positions", "orders", "account", "dashboard", "status", "exit", "quit")
+COMMANDS = ("help", "order", "strategy", "watch", "brief", "quote", "chart", "positions", "orders", "account", "dashboard", "status", "exit", "quit")
 # 기호 한 글자 + 명령 이름. Mac 한글 입력 상태에서 친 / 는 NFKC 로도 / 가 되지 않는 글자였다 ("/ help" 가 LLM 으로 감, 12/09 2회)
 CMD_RE = re.compile(r"[^\w\s]\s*(" + "|".join(COMMANDS) + r")(?:\s+(.*))?$", re.I)
 # / 없이 명령 이름만 들어온 입력. Mac 한글 입력 상태에서 / 가 화면에만 보이고 프로그램에는 "help" 로 들어왔다 (12/09 repr 확인).
@@ -551,7 +611,7 @@ def main():
     screen.init()
     ui = screen.Prompt()
     # / 명령 자동 완성 순서 (앞쪽이 우선): 자주 쓰는 것부터
-    ui.commands = ("brief", "quote", "positions", "orders", "account", "strategy", "order", "watch", "status", "help",
+    ui.commands = ("brief", "quote", "chart", "positions", "orders", "account", "strategy", "order", "watch", "status", "help",
                    "dashboard", "exit")
     print(screen.banner(banner_info(model, base_url, env)))
     print()
@@ -579,7 +639,8 @@ def main():
                 if cmd in ("exit", "quit"):
                     break
                 if cmd == "help":
-                    print(re.sub(r"(?m)^(  /\S+)", lambda x: screen.paint(x.group(1), "cyan"), HELP))
+                    out_help = help_view()
+                    print(out_help if out_help != HELP else re.sub(r"(?m)^(  /\S+)", lambda x: screen.paint(x.group(1), "cyan"), HELP))
                     hint = next_hint(role, [])
                 elif cmd in ("order", "strategy"):
                     role = "trade" if cmd == "order" else "builder"
@@ -590,6 +651,8 @@ def main():
                 elif cmd in ("quote", "positions", "orders", "account"):
                     a = arg.upper() if cmd == "quote" else arg
                     print((screen.color_on() and quick_visual(cmd, a)) or "  " + quick(cmd, a))
+                elif cmd == "chart":
+                    print(chart_view(arg))
                 elif cmd == "brief":
                     with screen.Waiting("조회 중"):
                         text_out = brief()
@@ -675,6 +738,9 @@ def main():
 
 
 def selfcheck():
+    # 2순위 화면 (12/11): /chart 명령, /help 표 내용, 스파크라인
+    assert slash_command("/chart ZN 일봉")[0] == "chart" and all(r[0].split()[0] in HELP for r in HELP_ROWS)
+    assert C.closes([{"close_pric": "2"}, {"close_pric": "1"}]) == [1.0, 2.0] and C.T.ANSI_RE.sub("", C.spark([1, 2, 3])) == "▁▅█"
     # 하단 상태 줄 장 상태 (12/11): 금 16:30 은 다음 월요일, 월 08:00 은 오늘 개장
     assert market_line(datetime(2026, 12, 11, 10, 0)) == "국내장 열림 ~15:45"
     assert market_line(datetime(2026, 12, 11, 16, 30)) == "국내장 닫힘, 12/14(월) 09:00 개장"

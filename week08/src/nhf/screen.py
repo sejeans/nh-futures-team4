@@ -151,7 +151,8 @@ def result_line(args, result):
             (d0, t0), (d1, t1) = ts[0], ts[-1]
             day = lambda d: f"{d[4:6]}/{d[6:8]}" if len(d) == 8 else d
             span = f"{day(d0)} {_hm(t0)}~{_hm(t1)}" if d0 == d1 else f"{day(d0)}~{day(d1)}"
-            return f"봉 {len(result)}개, {span}"
+            sp = C.spark(C.closes(result)[-24:], "sub")  # 최근 24개 종가 (12/11)
+            return f"봉 {len(result)}개, {span}" + (f"  {sp}" if sp else "")
         if cmd == "book" and isinstance(result, dict) and result.get("levels"):
             top = result["levels"][0]
             c = result.get("symbol")

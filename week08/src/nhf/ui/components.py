@@ -111,6 +111,66 @@ def orderbook(book, title=None, bar_w=14):
     return box(rows, title)
 
 
+SPARK = "▁▂▃▄▅▆▇█"
+
+
+def closes(bars):
+    """봉 목록(nhf bars, 최신이 앞)을 오래된 것부터의 종가 목록으로"""
+    out = []
+    for b in reversed(bars or []):
+        try:
+            out.append(float(b["close_pric"]))
+        except (KeyError, TypeError, ValueError):
+            pass
+    return out
+
+
+def spark(values, role="sub"):
+    """종가 목록을 ▁▂▃▄▅▆▇█ 한 줄로 (12/11, ticker, pftui 의 스파크라인 참고)"""
+    if not values:
+        return ""
+    lo, hi = min(values), max(values)
+    s = "".join(SPARK[0 if hi == lo else round((v - lo) / (hi - lo) * (len(SPARK) - 1))] for v in values)
+    return T.fg(s, role)
+
+
+def solid(color):
+    from .banner import solid as _solid  # Mac 터미널은 █ 사이에 틈이 생겨 배경색 칸으로 채운다 (12/10 배너와 같은 처리)
+    return _solid(color)
+
+
+def bar_chart(bars, title=None, height=8, max_cols=None):
+    """봉 미니 차트 (12/11, stonks-cli, pftui 차트 참고). 종가를 세로 막대로, 1/8 칸 단위.
+    전 봉보다 오르면 빨강, 내리면 파랑. 왼쪽에 최고/최저 종가, 아래에 첫 봉과 마지막 봉 시각"""
+    max_cols = max_cols or max(10, width() - 20)
+    rows = list(reversed(bars or []))[-max_cols:]
+    vals = closes(list(reversed(rows)))
+    if len(vals) < 2:
+        return box(["봉이 부족합니다"], title)
+    lo, hi = min(vals), max(vals)
+    span = (hi - lo) or 1
+    lv = [1 + round((v - lo) / span * (height * 8 - 1)) for v in vals]  # 최저도 1/8 칸은 보이게
+    roles = ["flat"] + ["up" if b > a else "down" if b < a else "flat" for a, b in zip(vals, vals[1:])]
+    lab_hi, lab_lo = num(hi), num(lo)
+    lw = max(len(lab_hi), len(lab_lo))
+    lines = []
+    for r in range(height - 1, -1, -1):
+        cells = ""
+        for n, role in zip(lv, roles):
+            k = max(0, min(8, n - r * 8))
+            cells += (solid(T.color(role)) if k == 8 else T.fg(SPARK[k - 1], role)) if k else " "
+        label = lab_hi if r == height - 1 else lab_lo if r == 0 else ""
+        lines.append(T.fg(label.rjust(lw), "sub") + " " + T.fg("┤", "frame") + cells)
+
+    def when(b):
+        t, d = str(b.get("exch_tm", "")), str(b.get("ref_dt", ""))
+        return f"{t[:2]}:{t[2:4]}" if len(t) >= 4 else f"{d[4:6]}/{d[6:8]}" if len(d) == 8 else ""
+    first, last = when(rows[0]), when(rows[-1])
+    lines.append(" " * lw + " " + T.fg("└" + "─" * len(vals), "frame"))
+    lines.append(" " * (lw + 2) + T.fg(first + " " * max(1, len(vals) - len(first) - len(last)) + last, "sub"))
+    return box(lines, title)
+
+
 def quote_rows(quotes):
     """시세 표: 종목, 현재가, 전일 정산가 대비, 매수/매도호가, 고가/저가"""
     rows = []
