@@ -273,6 +273,25 @@ def announces_action(content, role="trade"):
     return bool(ANNOUNCE_RE.search(c) or (role == "builder" and BUILDER_ANNOUNCE_RE.search(c)))
 
 
+# 만들기 창에서 안내 뒤에도 "실행하겠습니다"라고만 하고 호출하지 않는 경우 (12/10 Windows 테스트, gemma4:12b).
+# strategy check 는 규칙 형식만 검사하고 주문, 저장을 하지 않으므로 글에 적힌 것을 프로그램이 대신 실행한다.
+# save, backtest 등 다른 명령은 대신 실행하지 않는다
+TEXT_CHECK_RE = re.compile(r"strategy\s+check\s+'(\{.*?\})'", re.S)
+
+
+def text_strategy_check(*contents):
+    """답 글에 적힌 마지막 strategy check '<JSON>' 을 도구 호출 하나로 만든다. JSON 이 아니면 빈 목록"""
+    for content in contents:
+        for raw in reversed(TEXT_CHECK_RE.findall(content or "")):
+            try:
+                json.loads(raw)
+            except ValueError:
+                continue
+            return [{"id": "text_check", "type": "function",
+                     "function": {"name": "nhf", "arguments": json.dumps({"command": "strategy check " + shlex.quote(raw)})}}]
+    return []
+
+
 def call_args(c):
     """도구 호출 하나에서 nhf 인자 목록을 꺼낸다. command(문자열)와 args(목록) 둘 다 받는다"""
     a = c["function"].get("arguments") or "{}"
@@ -736,6 +755,11 @@ def turn(cfg, messages, user_text, ask=input, out=print):
         m["completion_tokens"] += u.get("completion_tokens") or 0
         msg = res["choices"][0]["message"]
         calls = msg.get("tool_calls") or text_tool_calls(msg.get("content"))
+        if not calls and m.get("nudged") and not m.get("text_check") and cfg.get("role") == "builder":
+            calls = text_strategy_check(msg.get("content"), m["nudged"])  # 안내 뒤에도 호출하지 않았다
+            if calls:
+                m["text_check"] = True
+                out("  (모델이 답 글에만 적은 규칙 검사를 프로그램이 대신 실행한다)")
         messages.append({"role": "assistant", "content": msg.get("content") or "",
                          **({"tool_calls": calls} if calls else {})})
         if not calls:
@@ -892,6 +916,9 @@ def selfcheck():
     assert "--builder" in run_nhf(["strategy", "save", "x.json"], role="trade")["error"]
     assert "strategy check" in system_prompt("ko", "builder") and "만들기" not in SYSTEM_KO
     assert announces_action("```json {}```\nstrategy check '{}'", "builder") and not announces_action("strategy check 결과입니다", "trade")
+    c = text_strategy_check("죄송합니다. 실행하겠습니다.", "```json\n{}\n```\nstrategy check '{\"name\": \"a\"}' 끝")
+    assert call_args(c[0]) == ["strategy", "check", '{"name": "a"}']
+    assert not text_strategy_check("strategy check '{깨진'") and not text_strategy_check("strategy save x.json")
     for _, ex in COMMANDS_EN:  # 영어 명령 요약이 실제 명령과 어긋나면 실패
         with contextlib.redirect_stderr(io.StringIO()):
             cli.build_parser().parse_args(shlex.split(ex))
